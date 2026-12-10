@@ -257,11 +257,13 @@ fn reflect_h_element<T: BesselFloat>(order: T, kind: HankelKind, h: Complex<T>) 
 /// factor = exp(-|Re(z)|) / exp(z) = exp(-i·Im(z)) · [exp(-2·Re(z)) if Re(z)>0]
 #[inline]
 fn k_to_i_scaling_correction<T: BesselFloat>(z: Complex<T>, k_val: Complex<T>) -> Complex<T> {
-    let two = T::from_f64(2.0);
     let (sin_a, cos_a) = (-z.im).sin_cos();
     let mut result = k_val * Complex::new(cos_a, sin_a);
     if z.re > T::zero() {
-        result = result * (-two * z.re).exp();
+        // Two factors exp(-Re z): exp(-2·Re z) alone underflows for
+        // Re z > ~354 (f64) / ~44 (f32), while K·exp(-Re z) is representable.
+        let e = (-z.re).exp();
+        result = result * e * e;
     }
     result
 }
@@ -2492,8 +2494,14 @@ mod scaling_tests {
     fn scaled_matches_unscaled_f64() {
         // Radii past ELIM/2 ≈ 350 with orders up to beyond |z|. Observed up to
         // ~6e-13 (large ν and |z|); a lost or mis-scaled term gives O(1).
+        // At ν = -800.5 and -900.3 the K term of the reflection formula for
+        // I dominates while its scaling factor exp(-2·Re z) is below the
+        // smallest normal number.
         check::<f64>(
-            &[0.0, 0.3, 2.5, 45.7, 250.0, 575.0, 800.0, 1200.0],
+            &[
+                -900.3, -800.5, -575.3, -45.7, -0.3, 0.0, 0.3, 2.5, 45.7, 250.0, 575.0, 800.0,
+                1200.0,
+            ],
             &[0.5, 5.0, 40.0, 200.0, 360.0, 450.0, 600.0],
             1e-290,
             1e-10,
@@ -2502,9 +2510,10 @@ mod scaling_tests {
 
     #[test]
     fn scaled_matches_unscaled_f32() {
-        // ELIM/2 ≈ 40 in f32. Observed up to ~4e-5.
+        // ELIM/2 ≈ 40 in f32. Observed up to ~4e-5. ν = -100.5 and -90.3 as
+        // ν = -900.3 and -800.5 in f64.
         check::<f32>(
-            &[0.0, 0.3, 2.5, 25.7, 65.0, 90.0, 130.0],
+            &[-100.5, -90.3, -25.7, 0.0, 0.3, 2.5, 25.7, 65.0, 90.0, 130.0],
             &[0.5, 5.0, 20.0, 41.0, 50.0, 60.0, 75.0],
             1e-30,
             1e-3,

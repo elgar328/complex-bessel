@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `besseli_scaled`, and `besseli_seq` and `besseli_seq_into` with
+  `Scaling::Exponential`, dropped the K term of the reflection formula for
+  non-integer ν < 0 when Re z > ~354 (f64) or ~44 (f32): its scaling factor
+  exp(−2 Re z) underflowed, so ν = −800.5 at z = 400 gave 9.3e-290 instead of
+  1.4e-62. SciPy's `ive` and Julia's `besselix` return the same wrong value.
+
 ## [0.5.0] - 2026-11-15
 
 ### Added
