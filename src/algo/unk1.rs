@@ -323,16 +323,16 @@ pub(crate) fn zunk1<T: BesselFloat>(
         } else {
             // label 175
             if kk == n && ib_ac < n {
-                // First iteration with IB < N (M=3). The Fortran reuses the
-                // ZUNIK work array of the last-member test above (same order);
-                // here it is recomputed (use_cache=None), with the same result.
+                // First iteration with IB < N (M=3): reuse the ZUNIK work
+                // array of the last-member test above (same order).
+                use_cache = caches[2];
             } else if kk == ib_ac || kk == ic {
                 // label 172: reuse cache from phase 1
                 use_cache = caches[j];
                 m = j;
                 j = 1 - j;
             }
-            // else: INITD=0, fresh computation with M=2 (slot 3)
+            // else: INITD=0, fresh computation in slot 2 (Fortran M=3)
         }
 
         // label 180: call ZUNIK with IKFLG=1 (I function)

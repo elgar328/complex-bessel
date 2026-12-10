@@ -120,7 +120,7 @@ pub(crate) fn zuni1<T: BesselFloat>(
             };
 
             // ── Test for underflow/overflow (Fortran lines 6931-6958) ──
-            let rs1 = s1_exp.re;
+            let mut rs1 = s1_exp.re;
             if rs1.abs() > elim {
                 // label 110: underflow or overflow
                 if rs1 > zero {
@@ -158,10 +158,10 @@ pub(crate) fn zuni1<T: BesselFloat>(
             if rs1.abs() >= alim {
                 // Refine test (Fortran lines 6938-6943)
                 let aphi = zabs(result.phi);
-                let rs1_refined = rs1 + aphi.ln();
-                if rs1_refined.abs() > elim {
+                rs1 = rs1 + aphi.ln();
+                if rs1.abs() > elim {
                     // label 110
-                    if rs1_refined > zero {
+                    if rs1 > zero {
                         return Uni1Output { nz: -1, nlast: 0 };
                     }
                     y[nd - 1] = czero;
