@@ -4,8 +4,6 @@
 //! Simplified version of ZACON for Airy functions where FNU is 1/3 or 2/3 and N=1.
 //! Calls ZSERI/ZMLRI/ZASYI directly instead of ZBINU to avoid recursion.
 
-#![allow(clippy::excessive_precision)]
-#![allow(clippy::approx_constant)]
 #![allow(clippy::too_many_arguments)]
 
 use num_complex::Complex;

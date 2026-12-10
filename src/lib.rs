@@ -1289,7 +1289,6 @@ type SeqFn<'a, T> = dyn FnMut(T, &mut [Complex<T>]) -> Result<(usize, Accuracy),
 /// For a crossing, the orders 0..=max(|ν|, ν+n−1) always fit in `out`
 /// (n = nc + number of orders ≥ 0), so one call computes them in place and
 /// they are mirrored into position.
-#[allow(clippy::needless_range_loop)]
 fn fill_abs_orders<T: BesselFloat>(
     out: &mut [Complex<T>],
     nu: T,
@@ -3010,7 +3009,6 @@ mod axis_tests {
     /// Coefficients of (A, B) in the (real, imaginary) parts of `row` at
     /// order ν (written out from the DLMF formulas, independently of
     /// `axis::coefficients`).
-    #[allow(clippy::type_complexity)]
     fn coeffs(row: &str, nu: f64) -> ((f64, f64), (f64, f64)) {
         let m = nu.abs();
         let (c, s) = (cospi(m), sinpi(m));

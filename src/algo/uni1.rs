@@ -187,12 +187,7 @@ pub(crate) fn zuni1<T: BesselFloat>(
                     return Uni1Output { nz, nlast };
                 }
                 if i == 0 {
-                    iflag = 1;
-                }
-                if rs1 < zero {
-                    // iflag stays at 1 if i==0 already set it
-                } else if i == 0 {
-                    iflag = 3;
+                    iflag = if rs1 < zero { 1 } else { 3 };
                 }
             }
 

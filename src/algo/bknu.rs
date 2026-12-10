@@ -94,7 +94,6 @@ pub(crate) fn zbknu<T: BesselFloat>(
     ];
     let mut nz: usize = 0;
     let mut iflag = 0_i32;
-    let mut koded = kode;
     let rz = reciprocal_z(z);
 
     // Safety: fnu is finite and < ~1e15 per upper-interface checks
@@ -195,7 +194,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
             s2 = p2 * rz;
             s1 = s1 * scale;
 
-            if koded == Scaling::Exponential {
+            if kode == Scaling::Exponential {
                 let ez = z.exp();
                 s1 = s1 * ez;
                 s2 = s2 * ez;
@@ -224,7 +223,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
             }
 
             y[0] = s1;
-            if koded == Scaling::Exponential {
+            if kode == Scaling::Exponential {
                 let ez = z.exp();
                 y[0] = s1 * ez;
             }
@@ -233,8 +232,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
 
         // ── Forward recurrence: label 210 ──
         return forward_recurrence(
-            z, fnu, &koded, n, y, &mut nz, tol, elim, alim, iflag, s1, s2, rz, inu, kflag, &cssr,
-            &csrr, &bry,
+            z, fnu, n, y, &mut nz, tol, elim, iflag, s1, s2, rz, inu, kflag, &cssr, &csrr, &bry,
         );
     }
 
@@ -249,10 +247,10 @@ pub(crate) fn zbknu<T: BesselFloat>(
 
     let mut kflag: usize = 1; // KFLAG=2 in Fortran
 
-    let coef = if koded == Scaling::Unscaled {
+    let coef = if kode == Scaling::Unscaled {
         if z.re > alim {
-            // Label 290: scale by exp(z), iflag=1
-            koded = Scaling::Exponential;
+            // Label 290: scale by exp(z), iflag=1 (the Fortran also sets
+            // KODED = 2, which is not read afterwards)
             iflag = 1;
             kflag = 1; // stays KFLAG=2
             coef_base // will apply exp later
@@ -269,8 +267,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
         let s1 = coef;
         let s2 = coef;
         return forward_recurrence(
-            z, fnu, &koded, n, y, &mut nz, tol, elim, alim, iflag, s1, s2, rz, inu, kflag, &cssr,
-            &csrr, &bry,
+            z, fnu, n, y, &mut nz, tol, elim, iflag, s1, s2, rz, inu, kflag, &cssr, &csrr, &bry,
         );
     }
 
@@ -283,8 +280,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
         let s1 = coef;
         let s2 = coef;
         return forward_recurrence(
-            z, fnu, &koded, n, y, &mut nz, tol, elim, alim, iflag, s1, s2, rz, inu, kflag, &cssr,
-            &csrr, &bry,
+            z, fnu, n, y, &mut nz, tol, elim, iflag, s1, s2, rz, inu, kflag, &cssr, &csrr, &bry,
         );
     }
 
@@ -386,7 +382,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
         // Direct output path
         if iflag == 1 {
             return handle_iflag1_final(
-                z, fnu, n, y, &mut nz, tol, elim, alim, s1, s1, rz, &cssr, &csrr, &bry,
+                z, fnu, n, y, &mut nz, tol, elim, s1, s1, rz, &cssr, &csrr, &bry,
             );
         }
         // Label 240: store and return
@@ -413,8 +409,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
 
     // ── Forward recurrence (label 210) ──
     forward_recurrence(
-        z, fnu, &koded, n, y, &mut nz, tol, elim, alim, iflag, s1, s2, rz, inu, kflag, &cssr,
-        &csrr, &bry,
+        z, fnu, n, y, &mut nz, tol, elim, iflag, s1, s2, rz, inu, kflag, &cssr, &csrr, &bry,
     )
 }
 
@@ -429,13 +424,11 @@ pub(crate) fn zbknu<T: BesselFloat>(
 fn forward_recurrence<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
-    _koded: &Scaling,
     n: usize,
     y: &mut [Complex<T>],
     nz: &mut usize,
     tol: T,
     elim: T,
-    alim: T,
     iflag: i32,
     mut s1: Complex<T>,
     s2: Complex<T>,
@@ -461,7 +454,7 @@ fn forward_recurrence<T: BesselFloat>(
         if iflag == 1 {
             // ── IFLAG=1: forward recurrence on scaled values (label 261) ──
             return iflag1_recurrence(
-                z, fnu, n, y, nz, tol, elim, alim, s1, s2, rz, ck, inu_adj, cssr, csrr, bry,
+                z, fnu, n, y, nz, tol, elim, s1, s2, rz, ck, inu_adj, cssr, csrr, bry,
             );
         }
         // Labels 225-260 with INUB = 1
@@ -476,9 +469,7 @@ fn forward_recurrence<T: BesselFloat>(
     }
     if iflag == 1 {
         // IF(IFLAG.EQ.1) GO TO 270 (ZKSCL path)
-        return handle_iflag1_final(
-            z, fnu, n, y, nz, tol, elim, alim, s1, s2, rz, cssr, csrr, bry,
-        );
+        return handle_iflag1_final(z, fnu, n, y, nz, tol, elim, s1, s2, rz, cssr, csrr, bry);
     }
     // GO TO 240 (no INU steps left)
     recur_225_to_260(n, y, *nz, 0, 0, s1, s2, rz, ck, kflag, cssr, csrr, bry)
@@ -593,7 +584,6 @@ fn iflag1_recurrence<T: BesselFloat>(
     nz: &mut usize,
     tol: T,
     elim: T,
-    alim: T,
     mut s1: Complex<T>,
     mut s2: Complex<T>,
     rz: Complex<T>,
@@ -685,9 +675,7 @@ fn iflag1_recurrence<T: BesselFloat>(
         s1 = s2;
     }
 
-    handle_iflag1_final(
-        zd, fnu, n, y, nz, tol, elim, alim, s1, s2, rz, cssr, csrr, bry,
-    )
+    handle_iflag1_final(zd, fnu, n, y, nz, tol, elim, s1, s2, rz, cssr, csrr, bry)
 }
 
 /// Handle IFLAG=1 final path: store values and call ZKSCL (labels 270-280).
@@ -700,7 +688,6 @@ fn handle_iflag1_final<T: BesselFloat>(
     nz: &mut usize,
     tol: T,
     elim: T,
-    _alim: T,
     s1: Complex<T>,
     s2: Complex<T>,
     rz: Complex<T>,

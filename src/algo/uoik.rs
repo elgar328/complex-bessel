@@ -6,7 +6,6 @@
 //! IFORM=2 (ZUNHJ path) for |Im(z)| > |Re(z)|*sqrt(3).
 
 #![allow(clippy::too_many_arguments)]
-#![allow(clippy::excessive_precision)]
 
 use num_complex::Complex;
 

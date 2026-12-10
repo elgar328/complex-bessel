@@ -90,7 +90,6 @@ pub(crate) fn zacon<T: BesselFloat>(
     // the "unused" first assignment mirrors the Fortran initialization pattern.
     #[allow(unused_assignments)]
     let mut sc1 = czero;
-    #[allow(unused_assignments)]
     let mut sc2 = czero;
 
     if kode != Scaling::Unscaled {

@@ -66,11 +66,6 @@ pub(crate) fn zunk1<T: BesselFloat>(
 
     // -- Phase 1: K function computation (Fortran lines 5786-5865) --
     let mut j: usize = 1; // Fortran J starts at 2, first flip gives 1 -> Rust: start 1, first flip gives 0
-    let mut phi_arr = [czero; 2];
-    let mut zeta1_arr = [czero; 2];
-    let mut zeta2_arr = [czero; 2];
-    let mut sum_arr = [czero; 2];
-    let mut init_arr = [0usize; 2];
     let mut caches: [Option<UnikCache<T>>; 3] = [None, None, None];
     let mut cy = [czero; 2];
     let mut kflag: usize = 2;
@@ -85,11 +80,6 @@ pub(crate) fn zunk1<T: BesselFloat>(
 
         // Fresh ZUNIK call with IKFLG=2 (K function), IPMTR=0
         let result = zunik(zr, fn_val, IkFlag::K, SumOption::Full, tol, None);
-        phi_arr[j] = result.phi;
-        zeta1_arr[j] = result.zeta1;
-        zeta2_arr[j] = result.zeta2;
-        sum_arr[j] = result.sum;
-        init_arr[j] = result.cache.init;
         caches[j] = Some(result.cache);
 
         // Compute S1 exponent (Fortran lines 5797-5808)
@@ -116,9 +106,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
             kdflg = 1;
             y[i] = czero;
             nz += 1;
-            if i > 0 && y[i - 1] == czero {
-                // already zeroed
-            } else if i > 0 {
+            if i > 0 && y[i - 1] != czero {
                 y[i - 1] = czero;
                 nz += 1;
             }
@@ -373,16 +361,11 @@ pub(crate) fn zunk1<T: BesselFloat>(
                 return -1; // label 300
             }
             // Underflow: S2 = 0 (goto 230)
-            let s2_i = czero;
-            let c2_save = s2_i;
-
-            // Fall through to label 230
-            cy[kdflg - 1] = s2_i;
-            let s2_scaled = s2_i; // already zero
+            cy[kdflg - 1] = czero;
 
             // Add I and K functions (Fortran lines 6074-6081)
             let mut s1_k = y[kk - 1]; // Y(KK), 1-based
-            let mut s2_k = s2_scaled;
+            let mut s2_k = czero;
             if kode == Scaling::Exponential {
                 let s1s2_result = zs1s2(zr, s1_k, s2_k, asc, alim, iuf);
                 s1_k = s1s2_result.s1;
@@ -393,15 +376,8 @@ pub(crate) fn zunk1<T: BesselFloat>(
             y[kk - 1] = mul_add(cspn, s1_k, s2_k);
             kk -= 1;
             cspn = -cspn;
-
-            if c2_save == czero {
-                kdflg = 1;
-            } else if kdflg == 2 {
-                k_exit = k + 1;
-                break;
-            } else {
-                kdflg = 2;
-            }
+            // C2 = S2 = 0, so KDFLG = 1 (no GO TO 255)
+            kdflg = 1;
             continue;
         }
 
@@ -418,12 +394,10 @@ pub(crate) fn zunk1<T: BesselFloat>(
                     return -1;
                 }
                 // S2 = 0 path
-                let c2_save = czero;
                 cy[kdflg - 1] = czero;
-                let s2_scaled = czero;
 
                 let mut s1_k = y[kk - 1];
-                let mut s2_k = s2_scaled;
+                let mut s2_k = czero;
                 if kode == Scaling::Exponential {
                     let s1s2_result = zs1s2(zr, s1_k, s2_k, asc, alim, iuf);
                     s1_k = s1s2_result.s1;
@@ -434,15 +408,8 @@ pub(crate) fn zunk1<T: BesselFloat>(
                 y[kk - 1] = mul_add(cspn, s1_k, s2_k);
                 kk -= 1;
                 cspn = -cspn;
-
-                if c2_save == czero {
-                    kdflg = 1;
-                } else if kdflg == 2 {
-                    k_exit = k + 1;
-                    break;
-                } else {
-                    kdflg = 2;
-                }
+                // C2 = S2 = 0, so KDFLG = 1 (no GO TO 255)
+                kdflg = 1;
                 continue;
             }
             if kdflg == 1 {

@@ -4,7 +4,6 @@
 //! Computes I(fnu, z) for |z| > max(RL, fnu²/2).
 
 #![allow(clippy::excessive_precision)]
-#![allow(clippy::approx_constant)]
 #![allow(clippy::too_many_arguments)]
 
 use num_complex::Complex;

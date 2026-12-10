@@ -242,10 +242,6 @@ pub(crate) fn zunk2<T: BesselFloat>(
     }
 
     // ── Phase 2: forward recurrence fill (Fortran lines 6354-6443) ──
-    if i_exit == n {
-        // Loop completed without early exit from kdflg==2
-    }
-
     let fn_at_exit = fnu + T::from_f64((i_exit - 1) as f64);
     let rz = reciprocal_z(zr);
     let mut ck = rz * fn_at_exit;
@@ -420,20 +416,13 @@ pub(crate) fn zunk2<T: BesselFloat>(
             if rs1 > zero {
                 return -1;
             }
-            // S2 = 0
-            let c2_save = czero;
-            let s2_scaled = czero;
-
-            // label 250 continuation
-            if yy <= zero {
-                // s2i negation not needed since s2 is zero
-            }
+            // S2 = 0; label 250 continuation (the ZI <= 0 negation of S2I is a
+            // no-op)
             cy[kdflg - 1] = czero;
-            let s2_k = s2_scaled;
 
             // Add I and K functions (Fortran lines 6577-6584)
             let mut s1_k = y[kk_idx - 1];
-            let mut s2_k_final = s2_k;
+            let mut s2_k_final = czero;
             if kode == Scaling::Exponential {
                 let s1s2_result = zs1s2(zr, s1_k, s2_k_final, asc, alim, iuf);
                 s1_k = s1s2_result.s1;
@@ -445,15 +434,8 @@ pub(crate) fn zunk2<T: BesselFloat>(
             kk_idx -= 1;
             cspn = -cspn;
             cs_ac = mul_neg_i(cs_ac);
-
-            if c2_save == czero {
-                kdflg = 1;
-            } else if kdflg == 2 {
-                k_exit = k + 1;
-                break;
-            } else {
-                kdflg = 2;
-            }
+            // C2 = S2 = 0, so KDFLG = 1 (no GO TO 255)
+            kdflg = 1;
             continue;
         }
 
@@ -469,12 +451,10 @@ pub(crate) fn zunk2<T: BesselFloat>(
                     return -1;
                 }
                 // S2 = 0 path (goto 250)
-                let c2_save = czero;
                 cy[kdflg - 1] = czero;
-                let s2_scaled = czero;
 
                 let mut s1_k = y[kk_idx - 1];
-                let mut s2_k_final = s2_scaled;
+                let mut s2_k_final = czero;
                 if kode == Scaling::Exponential {
                     let s1s2_result = zs1s2(zr, s1_k, s2_k_final, asc, alim, iuf);
                     s1_k = s1s2_result.s1;
@@ -486,15 +466,8 @@ pub(crate) fn zunk2<T: BesselFloat>(
                 kk_idx -= 1;
                 cspn = -cspn;
                 cs_ac = mul_neg_i(cs_ac);
-
-                if c2_save == czero {
-                    kdflg = 1;
-                } else if kdflg == 2 {
-                    k_exit = k + 1;
-                    break;
-                } else {
-                    kdflg = 2;
-                }
+                // C2 = S2 = 0, so KDFLG = 1 (no GO TO 255)
+                kdflg = 1;
                 continue;
             }
             if kdflg == 1 {

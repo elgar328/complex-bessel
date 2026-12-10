@@ -4,10 +4,6 @@
 //! Uses the Sookne algorithm (J. Res. NBS-B, Vol 77B, 1973) to determine
 //! the starting index for backward recurrence.
 
-// Exact Fortran constants — preserve verbatim.
-#![allow(clippy::excessive_precision)]
-#![allow(clippy::approx_constant)]
-
 use num_complex::Complex;
 
 use crate::machine::BesselFloat;
@@ -27,8 +23,6 @@ use crate::utils::{mul_add, reciprocal_z, zabs, zdiv};
 pub(crate) fn zrati<T: BesselFloat>(z: Complex<T>, fnu: T, cy: &mut [Complex<T>], tol: T) {
     let zero = T::zero();
     let one = T::one();
-    // sqrt(2), Fortran DATA constant (zbsubs.f line 3126)
-    let rt2 = T::from_f64(1.41421356237309505);
 
     let n = cy.len();
 
@@ -132,11 +126,8 @@ pub(crate) fn zrati<T: BesselFloat>(z: Complex<T>, fnu: T, cy: &mut [Complex<T>]
         // T1R = k_idx + 1 corresponds to Fortran K (1-based)
         let t1r_val = T::from_f64((k_idx + 1) as f64);
         let mut pt = cdfnu + rz * t1r_val + cy[k_idx + 1];
-        let mut ak = zabs(pt);
-
-        if ak == zero {
+        if pt == Complex::new(zero, zero) {
             pt = Complex::new(tol, tol);
-            ak = tol * rt2;
         }
         // CY(K) = conj(PT)/|PT|^2 = 1/PT (Fortran lines 3229-3231)
         cy[k_idx] = zdiv(Complex::from(one), pt);

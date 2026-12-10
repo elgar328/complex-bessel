@@ -371,15 +371,8 @@ fn zairy_large_z<T: BesselFloat>(
     // Label 100: ZACAI call (Fortran lines 1766-1772)
     let mr: i32 = if z.im < zero { -1 } else { 1 };
     let mut cy_buf = [czero];
+    // ZACAI's NN = -1 / -2 (Fortran label 280) come back as Err
     let nn = zacai(zta, fnu, kode, mr, &mut cy_buf, rl, tol, elim, alim)?;
-    if nn < 0 {
-        // Fortran label 280
-        return if nn == -1 {
-            Err(Error::Overflow)
-        } else {
-            Err(Error::ConvergenceFailure)
-        };
-    }
     nz += nn;
 
     let s1 = cy_buf[0] * coef;
