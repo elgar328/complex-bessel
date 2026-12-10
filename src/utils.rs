@@ -1,6 +1,7 @@
-//! Overflow-safe complex arithmetic utilities.
-//!
-//! Translations of Amos ZABS and ZDIV from TOMS 644.
+//! Numeric helpers shared by the algorithm modules: overflow-safe complex
+//! absolute value (Amos ZABS) and division (Smith's algorithm, plus the
+//! Fortran ZDIV form used by `zasyi`), complex FMA, scaled exponential,
+//! `sinpi`/`cospi`, and the sequence workspace.
 
 use num_complex::Complex;
 
@@ -184,8 +185,8 @@ pub(crate) fn reciprocal_z<T: BesselFloat>(z: Complex<T>) -> Complex<T> {
 ///
 /// Reduces the argument modulo 2 first, so `sinpi(n)` is exactly 0 for
 /// any integer `n`, and `sinpi(n + 0.5)` is exactly ±1. This avoids the
-/// catastrophic rounding errors of `(x * PI).sin()` when x is a
-/// half-integer (e.g. `sin(1.5 * PI)` = −1.837e-16 instead of 0).
+/// rounding errors of `(x * PI).sin()` when x is an integer
+/// (e.g. `sin(PI)` = 1.22e-16 instead of 0).
 ///
 /// Algorithm follows scipy/xsf: reduce to [0, 0.5], use symmetry.
 #[inline]

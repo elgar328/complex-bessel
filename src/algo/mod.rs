@@ -5,18 +5,26 @@
 //!
 //! # Return value convention
 //!
-//! Most internal routines return `Result<usize, Error>` where the `usize`
-//! value (`nz`) indicates the number of trailing output components set to zero
-//! due to underflow. The upper-interface functions (`zbesj`, `zbesy`, etc.)
-//! translate these into the public `Result<(usize, Accuracy), Error>`.
+//! The main routines (`zbknu`, `zbinu`, `zacon`, `zwrsk`) return
+//! `Result<usize, Error>` where the `usize` value (`nz`) is the number of
+//! output components set to zero due to underflow (`zacai` returns it as a
+//! non-negative `i32`). The upper-interface
+//! functions (`zbesj`, `zbesy`, etc.) translate these into the public
+//! `Result<(usize, Accuracy), Error>`.
 //!
-//! Some routines (notably `zbknu`) return `nz` as a raw `i32` internally:
-//! - `nz >= 0`: number of underflowed trailing components
+//! Lower-level routines (`zasyi`, `zmlri`, `zuoik`, `zbunk`, `zunk1`, `zunk2`,
+//! and the `nz` field of the `zuni1`/`zuni2`/`zbuni` outputs) keep the
+//! Fortran's signed `nz`:
+//! - `nz >= 0`: number of underflowed components
 //! - `nz == -1`: overflow detected
 //! - `nz == -2`: convergence failure
 //!
-//! These sentinel values are converted to the appropriate `Error` variant
-//! before reaching the public API.
+//! `zseri` also returns a signed `nz`, but a negative value there means that
+//! `|nz|` trailing components underflowed while |z²/4| is too large for the
+//! series to finish the rest; `zbinu` computes the remaining components.
+//!
+//! The callers convert these sentinel values to the appropriate `Error`
+//! variant before they reach the public API.
 //!
 //! # Clippy suppressions
 //!

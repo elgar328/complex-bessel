@@ -23,7 +23,7 @@ use crate::utils::{exp_scaled, mul_add, zabs};
 /// - `rz`: 2/z, used in recurrence
 /// - `ascle`: underflow threshold
 /// - `tol`: tolerance
-/// - `elim`: underflow elimination threshold
+/// - `elim`: exponential over- and underflow limit
 ///
 /// Returns `nz`: number of underflowed (zeroed) leading components.
 pub(crate) fn zkscl<T: BesselFloat>(

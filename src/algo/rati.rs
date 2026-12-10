@@ -125,7 +125,7 @@ pub(crate) fn zrati<T: BesselFloat>(z: Complex<T>, fnu: T, cy: &mut [Complex<T>]
         return;
     }
 
-    // ── Stage 3: Forward ratio computation (Fortran lines 3214-3234) ──
+    // ── Stage 3: Backward ratio computation, decreasing order (Fortran lines 3214-3234) ──
     let cdfnu = rz * fnu;
 
     for k_idx in (0..=(n - 2)).rev() {

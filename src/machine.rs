@@ -9,17 +9,17 @@ use num_traits::Float;
 /// Implemented for `f64` and `f32`. Provides machine constants and
 /// derived thresholds used by the Amos algorithm.
 pub trait BesselFloat: Float + core::fmt::Debug + 'static {
-    /// Machine epsilon (D1MACH(3)).
+    /// Machine epsilon, the spacing at 1 (D1MACH(4) / R1MACH(4)).
     const MACH_EPSILON: Self;
-    /// Smallest positive normal number (D1MACH(1)).
+    /// Smallest positive normal number (D1MACH(1) / R1MACH(1)).
     const MACH_TINY: Self;
-    /// Largest representable number (D1MACH(2)).
+    /// Largest representable number (D1MACH(2) / R1MACH(2)).
     const MACH_HUGE: Self;
-    /// Number of binary digits in the mantissa (I1MACH(14)).
+    /// Number of binary digits in the mantissa (I1MACH(14) / I1MACH(11)).
     const MACH_DIGITS: i32;
-    /// Minimum binary exponent (I1MACH(12)).
+    /// Minimum binary exponent (I1MACH(15) / I1MACH(12)).
     const MACH_MIN_EXP: i32;
-    /// Maximum binary exponent (I1MACH(11)).
+    /// Maximum binary exponent (I1MACH(16) / I1MACH(13)).
     const MACH_MAX_EXP: i32;
 
     /// Infallible conversion from f64.
@@ -35,14 +35,18 @@ pub trait BesselFloat: Float + core::fmt::Debug + 'static {
     fn fnul() -> Self;
     /// Asymptotic region boundary: 1.2*DIG + 3, where DIG = log10(2) * (DIGITS - 1).
     fn rl() -> Self;
-    /// Underflow elimination threshold: 2.303*(K*R1M5 - 3), K = min(|MIN_EXP|, MAX_EXP).
+    /// Approximate exponential over- and underflow limit (exp(±ELIM) is about
+    /// 1e3 inside the range): 2.303*(K*R1M5 - 3), K = min(|MIN_EXP|, MAX_EXP).
     fn elim() -> Self;
-    /// Overflow elimination threshold: ELIM + max(-2.303*R1M5*(DIGITS-1), -41.45).
+    /// Start of the bands near the limits where scaled arithmetic is done
+    /// (exp(-ALIM) = exp(-ELIM)/TOL, exp(ALIM) = exp(ELIM)·TOL):
+    /// ELIM + max(-2.303*R1M5*(DIGITS-1), -41.45).
     fn alim() -> Self;
 
     /// Fused multiply-add: `self * a + b`.
     ///
-    /// With `std` enabled, uses hardware FMA via the C library `fma()`.
+    /// With `std` enabled, uses `Float::mul_add`: a hardware FMA instruction
+    /// where the target has one, otherwise the C library `fma()`.
     /// Without `std`, falls back to plain `self * a + b` to avoid the
     /// slow software FMA in libm.
     ///

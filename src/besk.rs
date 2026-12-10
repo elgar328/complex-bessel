@@ -20,10 +20,10 @@ use crate::utils::zabs;
 /// equivalent to Fortran ZBESK in TOMS 644.
 ///
 /// # Parameters
-/// - `fnu`: starting order ν ≥ 0
 /// - `z`: complex argument (z ≠ 0)
-/// - `y`: output slice of length n ≥ 1; results are written here
+/// - `fnu`: starting order ν ≥ 0
 /// - `scaling`: `Unscaled` = K_ν(z), `Exponential` = e^z · K_ν(z)
+/// - `y`: output slice of length n ≥ 1; results are written here
 ///
 /// # Returns
 /// `(nz, status)` where `nz` is the underflow count and `status`

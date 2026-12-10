@@ -16,7 +16,7 @@ use crate::utils::{mul_add, mul_add_scalar, reciprocal_z, zabs, zdiv_by_norm};
 
 /// Asymptotic expansion of I Bessel function for large |z|.
 ///
-/// Returns (y, nz) where:
+/// Writes the values to `y` and returns nz:
 /// - nz = 0: normal return
 /// - nz = -1: overflow on KODE=1
 /// - nz = -2: convergence failure
@@ -158,7 +158,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
         }
     }
 
-    // Forward recurrence for remaining terms (Fortran lines 3949-3970)
+    // Backward recurrence (decreasing order) for the remaining terms (Fortran lines 3949-3970)
     if n <= 2 {
         return nz;
     }

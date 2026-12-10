@@ -49,14 +49,14 @@ const CC: [f64; 8] = [
 /// - `z`: complex argument with Re(z) ≥ 0
 /// - `fnu`: starting order ν ≥ 0
 /// - `kode`: scaling mode (Unscaled = K_ν(z), Exponential = e^z · K_ν(z))
-/// - `n`: number of sequence members
+/// - `y`: output slice; its length n is the number of sequence members
 /// - `tol`: tolerance
-/// - `elim`: underflow elimination threshold
-/// - `alim`: overflow elimination threshold
+/// - `elim`: exponential over- and underflow limit
+/// - `alim`: start of the scaled-arithmetic bands near the limits
 ///
 /// # Returns
-/// `(y, nz)` where `y` is the vector of K values and `nz` is the number
-/// of underflowed (zeroed) leading components.
+/// `Ok(nz)`, where `nz` is the number of underflowed (zeroed) leading
+/// components; the K values are written to `y`.
 /// Returns `Err(Error::ConvergenceFailure)` if the forward recurrence
 /// loop in the Miller algorithm does not converge.
 pub(crate) fn zbknu<T: BesselFloat>(
@@ -402,7 +402,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
     let p2_conj = p2.conj() * ptr2;
     let pt_ratio = p1_scaled * p2_conj;
 
-    // S2 = S1 * (DNU + 0.5 - P1/P2·conj(P2)/|P2|) / z + S1... wait
+    // S2 = S1 · ((DNU + 0.5 - P1/P2) / z + 1), with P1/P2 = P1·conj(P2)/|P2|²
     // Fortran: STR = DNU + 0.5 - PTR; STI = -PTI
     //          CALL ZDIV(STR, STI, ZR, ZI, STR, STI)
     //          STR = STR + 1.0
@@ -422,7 +422,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
 ///
 /// Computes K_{ν+j}(z) for j = 0, 1, ..., n-1 starting from S1 = K(DNU, z)
 /// and S2 = K(DNU+1, z), using the recurrence:
-///   K_{ν+1}(z) = (2(ν+1)/z) K_ν(z) + K_{ν-1}(z)
+///   K_{ν+1}(z) = (2ν/z) K_ν(z) + K_{ν-1}(z)
 ///
 /// Handles scaling (KFLAG) and underflow (IFLAG=1) paths.
 #[allow(clippy::too_many_arguments, clippy::needless_range_loop)]

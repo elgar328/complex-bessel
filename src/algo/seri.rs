@@ -192,7 +192,7 @@ pub(crate) fn zseri<T: BesselFloat>(
             continue 'outer;
         }
 
-        // Forward recurrence for remaining terms (Fortran lines 3739-3788)
+        // Backward recurrence (decreasing order) for the remaining terms (Fortran lines 3739-3788)
         if nn <= 2 {
             return nz;
         }

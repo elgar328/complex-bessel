@@ -241,7 +241,7 @@ pub(crate) fn zuni1<T: BesselFloat>(
             continue 'label30;
         }
 
-        // ── Forward recurrence for remaining terms (Fortran lines 6966-7011) ──
+        // ── Backward recurrence (decreasing order) for the remaining terms (Fortran lines 6966-7011) ──
         if nd <= 2 {
             return Uni1Output { nz, nlast };
         }

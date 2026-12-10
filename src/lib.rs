@@ -206,7 +206,8 @@ use utils::{Workspace, with_workspace};
 
 // ── Helper: integer order detection ──
 
-/// Check if `nu` is a non-negative integer. Returns `Some(n)` if so.
+/// Check if `nu` is an integer (of either sign) that fits in `i64`.
+/// Returns `Some(n)` if so.
 #[inline]
 fn as_integer<T: BesselFloat>(nu: T) -> Option<i64> {
     if nu == nu.floor() {

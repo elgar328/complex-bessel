@@ -37,7 +37,7 @@ pub(crate) struct S1S2Output<T> {
 /// - `s1`: K-function value (unscaled)
 /// - `s2`: I-function value (scaled)
 /// - `ascle`: underflow threshold (typically 1e3 * TINY / TOL)
-/// - `alim`: overflow elimination threshold
+/// - `alim`: start of the scaled-arithmetic bands near the limits
 /// - `iuf`: running underflow counter from caller
 pub(crate) fn zs1s2<T: BesselFloat>(
     zr: Complex<T>,

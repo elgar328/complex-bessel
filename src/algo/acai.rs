@@ -28,7 +28,8 @@ use crate::utils::{mul_add, zabs};
 /// Same formula as ZACON but with higher-order recurrence removed.
 /// FNU is 1/3 or 2/3, N is always 1.
 ///
-/// Returns nz where nz < 0 indicates error.
+/// Returns the number of components set to zero by underflow (always ≥ 0);
+/// overflow and convergence failure are returned as `Err`.
 pub(crate) fn zacai<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
