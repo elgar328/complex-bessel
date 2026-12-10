@@ -228,7 +228,10 @@ pub(crate) fn zuni2<T: BesselFloat>(
             let mut s2_val = s2_airy * s1_scaled;
 
             if iflag == 1 && zuchk(s2_val, bry0, tol) {
-                // Underflow (label 120)
+                // Label 120: overflow if RS1 > 0, otherwise underflow
+                if rs1 > zero {
+                    return Uni2Output { nz: -1, nlast: 0 };
+                }
                 y[nd - 1] = czero;
                 nz += 1;
                 nd -= 1;
