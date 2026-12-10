@@ -16,7 +16,7 @@ use crate::algo::unhj::zunhj;
 use crate::algo::unik::zunik;
 use crate::machine::BesselFloat;
 use crate::types::{IkFlag, Scaling, SumOption};
-use crate::utils::zabs;
+use crate::utils::{exp_scaled, zabs};
 
 /// Overflow/underflow pre-check using uniform asymptotic leading terms.
 ///
@@ -143,7 +143,7 @@ pub(crate) fn zuoik<T: BesselFloat>(
                 cz.im = cz.im - T::from_f64(0.25) * arg.arg();
             }
             // label 120 (Fortran lines 4107-4111)
-            let cz_check = Complex::new(rcz, cz.im).exp() / tol;
+            let cz_check = exp_scaled(Complex::new(rcz, cz.im), one / tol);
             if zuchk(cz_check, ascle, tol) {
                 // Underflow (label 90)
                 y[..nn].fill(czero);
@@ -227,7 +227,7 @@ pub(crate) fn zuoik<T: BesselFloat>(
             cz.im = cz.im - T::from_f64(0.25) * arg2.arg();
         }
         // label 200 (Fortran lines 4163-4167)
-        let cz_check = Complex::new(rcz, cz.im).exp() / tol;
+        let cz_check = exp_scaled(Complex::new(rcz, cz.im), one / tol);
         if zuchk(cz_check, ascle, tol) {
             // label 180: underflow this member
             y[nn - 1] = czero;

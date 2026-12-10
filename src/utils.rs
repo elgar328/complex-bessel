@@ -91,6 +91,17 @@ pub(crate) fn mul_neg_i<T: BesselFloat>(c: Complex<T>) -> Complex<T> {
     Complex::new(c.im, -c.re)
 }
 
+/// `exp(w)·s` with the scale applied to the modulus first, as the Fortran does
+/// (`STR = DEXP(WR)*S; WR = STR*DCOS(WI); WI = STR*DSIN(WI)`).
+///
+/// Near underflow `s` is 1/tol, and `exp(w)` computed first would round its
+/// smaller component into the subnormal range before the scale lifts it.
+#[inline]
+pub(crate) fn exp_scaled<T: BesselFloat>(w: Complex<T>, s: T) -> Complex<T> {
+    let a = w.re.exp() * s;
+    Complex::new(a * w.im.cos(), a * w.im.sin())
+}
+
 /// Overflow-safe complex absolute value.
 ///
 /// Computes `|z| = sqrt(re² + im²)` without intermediate overflow by

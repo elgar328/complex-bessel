@@ -14,7 +14,7 @@ use crate::algo::uchk::zuchk;
 use crate::algo::unik::{UnikCache, zunik};
 use crate::machine::BesselFloat;
 use crate::types::{IkFlag, Scaling, SumOption};
-use crate::utils::{mul_add, reciprocal_z, zabs};
+use crate::utils::{exp_scaled, mul_add, reciprocal_z, zabs};
 
 /// Compute K(fnu,z) via Region 1 uniform asymptotic expansion + analytic continuation.
 ///
@@ -159,7 +159,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
 
         // -- Scale and store (Fortran lines 5831-5848) --
         let s2_raw = result.phi * result.sum;
-        let s1_scaled = s1_exp.exp() * cssr[kflag - 1];
+        let s1_scaled = exp_scaled(s1_exp, cssr[kflag - 1]);
         let s2 = s2_raw * s1_scaled;
 
         if kflag == 1 && zuchk(s2, bry[0], tol) {
@@ -457,7 +457,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
         let ps = phid * sumd;
         let mut s2_i = Complex::new(zero, csgni) * ps;
 
-        let s1_sc = s1_exp.exp() * cssr[iflag - 1];
+        let s1_sc = exp_scaled(s1_exp, cssr[iflag - 1]);
         s2_i = s2_i * s1_sc;
 
         if iflag == 1 && zuchk(s2_i, bry[0], tol) {

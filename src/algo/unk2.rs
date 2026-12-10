@@ -17,7 +17,7 @@ use crate::algo::uchk::zuchk;
 use crate::algo::unhj::zunhj;
 use crate::machine::BesselFloat;
 use crate::types::{Scaling, SumOption};
-use crate::utils::{mul_add, mul_neg_i, reciprocal_z, zabs};
+use crate::utils::{exp_scaled, mul_add, mul_neg_i, reciprocal_z, zabs};
 
 /// CR1 = (1, sqrt(3)) (Fortran line 6196-6197)
 const CR1: [f64; 2] = [1.0, 1.73205080756887729];
@@ -202,7 +202,7 @@ pub(crate) fn zunk2<T: BesselFloat>(
         let mut s2 = phi_arr[jj] * mul_add(ai, asum_arr[jj], cr2 * (dai * bsum_arr[jj])) * cs;
 
         // Scale by exp(S1) (Fortran lines 6313-6318)
-        let s1_scaled = s1_exp.exp() * cssr[kflag - 1];
+        let s1_scaled = exp_scaled(s1_exp, cssr[kflag - 1]);
         s2 = s2 * s1_scaled;
 
         if kflag == 1 && zuchk(s2, bry[0], tol) {
@@ -511,7 +511,7 @@ pub(crate) fn zunk2<T: BesselFloat>(
         let mut s2 = phid * mul_add(ai, asumd, dai * bsumd) * cs_ac;
 
         // Scale by exp(S1) (Fortran lines 6555-6560)
-        let s1_scaled = s1_exp.exp() * cssr[iflag - 1];
+        let s1_scaled = exp_scaled(s1_exp, cssr[iflag - 1]);
         s2 = s2 * s1_scaled;
 
         if iflag == 1 && zuchk(s2, bry[0], tol) {

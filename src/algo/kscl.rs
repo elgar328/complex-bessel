@@ -6,7 +6,7 @@ use num_complex::Complex;
 
 use crate::algo::uchk::zuchk;
 use crate::machine::BesselFloat;
-use crate::utils::{mul_add, zabs};
+use crate::utils::{exp_scaled, mul_add, zabs};
 
 /// Rescale K function values that may underflow.
 ///
@@ -63,7 +63,7 @@ pub(crate) fn zkscl<T: BesselFloat>(
         if acs >= -elim {
             // Unscale: exp(ln(s1) - zr) / tol
             let cs = s1.ln() - zr;
-            let cs_scaled = cs.exp() / tol;
+            let cs_scaled = exp_scaled(cs, one / tol);
             if !zuchk(cs_scaled, ascle, tol) {
                 y[i] = cs_scaled;
                 ic = i + 1; // 1-based
@@ -118,7 +118,7 @@ pub(crate) fn zkscl<T: BesselFloat>(
         if acs >= -elim {
             // Try to unscale
             let cs_log = s2.ln() - zd;
-            let cs_scaled = cs_log.exp() / tol;
+            let cs_scaled = exp_scaled(cs_log, one / tol);
             if !zuchk(cs_scaled, ascle, tol) {
                 y[i] = cs_scaled;
                 // Check if previous was also on scale: IC == KK-1 (both 1-based)

@@ -9,7 +9,7 @@ use crate::algo::gamln::gamln;
 use crate::algo::uchk::zuchk;
 use crate::machine::BesselFloat;
 use crate::types::Scaling;
-use crate::utils::{mul_add_scalar, reciprocal_z, zabs, zdiv};
+use crate::utils::{exp_scaled, mul_add_scalar, reciprocal_z, zabs, zdiv};
 
 /// Power series computation of I Bessel function.
 ///
@@ -119,10 +119,7 @@ pub(crate) fn zseri<T: BesselFloat>(
         }
 
         // Label 50: compute coefficient (Fortran lines 3693-3698)
-        let mut coef = Complex::new(ak1r, ak1i).exp();
-        if iflag == 1 {
-            coef = coef * ss;
-        }
+        let mut coef = exp_scaled(Complex::new(ak1r, ak1i), ss);
         let atol = tol * acz / fnup;
 
         let il = if nn < 2 { nn } else { 2 };

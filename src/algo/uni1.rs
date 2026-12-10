@@ -13,7 +13,7 @@ use crate::algo::unik::zunik;
 use crate::algo::uoik::zuoik;
 use crate::machine::BesselFloat;
 use crate::types::{IkFlag, Scaling, SumOption};
-use crate::utils::{reciprocal_z, zabs};
+use crate::utils::{exp_scaled, reciprocal_z, zabs};
 
 /// Output of ZUNI1.
 #[derive(Debug, Clone, Copy)]
@@ -198,7 +198,7 @@ pub(crate) fn zuni1<T: BesselFloat>(
 
             // ── Scale S1 and compute S2 = PHI * SUM (Fortran lines 6948-6964) ──
             let s2 = result.phi * result.sum;
-            let s1_scaled = s1_exp.exp() * cssr[iflag - 1];
+            let s1_scaled = exp_scaled(s1_exp, cssr[iflag - 1]);
             let s2_final = s2 * s1_scaled;
 
             if iflag == 1 && zuchk(s2_final, bry0, tol) {

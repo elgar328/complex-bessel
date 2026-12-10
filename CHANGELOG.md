@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   non-integer ν < 0 when Re z > ~354 (f64) or ~44 (f32): its scaling factor
   exp(−2 Re z) underflowed, so ν = −800.5 at z = 400 gave 9.3e-290 instead of
   1.4e-62. SciPy's `ive` and Julia's `besselix` return the same wrong value.
+- Near the underflow limit, where Amos scales by 1/tol, exp(w) was computed
+  before the scale was applied instead of after exp(Re w), as in the Fortran.
+  A much smaller component (e.g. the imaginary part just off the real axis)
+  then went through the subnormal range and lost digits, and sequences carried
+  the error down by recurrence: I from ν = 0 at z = 0.475 + 1e-19i with n = 132
+  gave Im I₁ = 5.18e-20 instead of 5.43e-20. Results away from underflow are
+  unchanged bit for bit.
 
 ## [0.5.0] - 2026-11-15
 

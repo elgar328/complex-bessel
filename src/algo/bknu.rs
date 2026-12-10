@@ -15,7 +15,7 @@ use crate::algo::shch::zshch;
 use crate::algo::uchk::zuchk;
 use crate::machine::BesselFloat;
 use crate::types::{Error, Scaling};
-use crate::utils::{mul_add, reciprocal_z, zabs, zdiv};
+use crate::utils::{exp_scaled, mul_add, reciprocal_z, zabs, zdiv};
 
 // ── Constants from Fortran DATA statements ──
 
@@ -634,7 +634,7 @@ fn iflag1_recurrence<T: BesselFloat>(
         if p2r >= -elim {
             let s2_log = s2.ln();
             let p2 = s2_log - zd;
-            let p1_test = p2.exp() / tol;
+            let p1_test = exp_scaled(p2, T::one() / tol);
             if !zuchk(p1_test, ascle, tol) {
                 j = 1 - j; // toggle: Fortran J = 3 - J
                 cy[j] = p1_test;

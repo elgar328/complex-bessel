@@ -4196,6 +4196,63 @@ mod seq_tests {
         check(36..48, &[3, 20], Complex::new(6.5f32, 0.0), 1e-4);
     }
 
+    /// Power series path (ZSERI) with the near-underflow scaling switched on
+    /// (top order between e^-ELIM and e^-ALIM) just off the real axis: the
+    /// imaginary part, tiny next to the real part, must match the single
+    /// value componentwise down to order 0. The scaled coefficient
+    /// exp(ak1)/TOL must be formed from exp(Re ak1)/TOL as in the Fortran;
+    /// exp(ak1) first rounds its imaginary part into the subnormal range,
+    /// and the recurrence carries that error down (f64 errors of 1e-4 to
+    /// 1e-3 against ~4e-13 when correct). Elements whose single imaginary
+    /// part is below 1e3 times the smallest normal number are skipped.
+    #[test]
+    fn seq_power_series_near_underflow_keeps_small_component() {
+        fn check<T: BesselFloat>(xs: &[f64], ks: &[i32], tol: f64) {
+            let floor = T::MACH_TINY * T::from_f64(1e3);
+            for &x in xs {
+                let mut hits = 0;
+                for &k in ks {
+                    let z = Complex::new(T::from_f64(x), T::from_f64(x * 10f64.powi(-k)));
+                    for top in 10..400 {
+                        let Ok(v) = besseli(T::from_f64(f64::from(top)), z) else {
+                            continue;
+                        };
+                        let l = v.norm().ln();
+                        if !(l > -T::elim() && l <= -T::alim()) {
+                            continue;
+                        }
+                        hits += 1;
+                        let n = (top as usize + 1).min(100);
+                        let nu = T::from_f64((top as usize + 1 - n) as f64);
+                        let mut buf = zeros::<T>();
+                        let values = &mut buf[..n];
+                        besseli_seq_into(nu, z, Scaling::Unscaled, values).unwrap();
+                        for (j, &got) in values.iter().enumerate() {
+                            let single = besseli(nu + T::from_f64(j as f64), z).unwrap();
+                            if single.im.abs() <= floor {
+                                continue;
+                            }
+                            let err = ((got.im - single.im) / single.im).abs().to_f64().unwrap();
+                            assert!(
+                                err < tol,
+                                "x={x} k={k} ν={:?} j={j}: {got:?} vs {single:?}",
+                                nu.to_f64()
+                            );
+                        }
+                    }
+                }
+                assert!(hits > 0, "x={x}: no top order in the near-underflow range");
+            }
+        }
+        let xs = [0.1, 0.475, 1.3, 3.0];
+        check::<f64>(&xs, &[10, 19], 1e-8);
+        // Im z / Re z far below f32 epsilon: Amos's single-precision CBESI
+        // itself loses digits in this component (k = 19 gives no correct
+        // digit there either), so f32 uses k = 10 with a loose bound
+        // (observed ~1e-4; 1e-3 to 10 before).
+        check::<f32>(&xs, &[10], 1e-3);
+    }
+
     /// With ν < 0, underflow can be at either end of the sequence: at large
     /// |orders| below zero or at the high orders above it. `underflow_count`
     /// must count every zero, as Amos does for ν ≥ 0 (including z = 0).
