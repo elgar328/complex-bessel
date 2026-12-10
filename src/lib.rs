@@ -253,20 +253,47 @@ fn reflect_h_element<T: BesselFloat>(order: T, kind: HankelKind, h: Complex<T>) 
     h * rotation
 }
 
-/// Convert K scaling to I scaling for the reflection formula.
-/// I_scaled = exp(-|Re(z)|)·I, K_scaled = exp(z)·K.
-/// factor = exp(-|Re(z)|) / exp(z) = exp(-i·Im(z)) · [exp(-2·Re(z)) if Re(z)>0]
-#[inline]
-fn k_to_i_scaling_correction<T: BesselFloat>(z: Complex<T>, k_val: Complex<T>) -> Complex<T> {
-    let (sin_a, cos_a) = (-z.im).sin_cos();
-    let mut result = k_val * Complex::new(cos_a, sin_a);
-    if z.re > T::zero() {
-        // Two factors exp(-Re z): exp(-2·Re z) alone underflows for
-        // Re z > ~354 (f64) / ~44 (f32), while K·exp(-Re z) is representable.
-        let e = (-z.re).exp();
-        result = result * e * e;
+/// K for the I reflection formula, in the scaling of I: K itself when
+/// unscaled, exp(-|Re z|)·K for `Scaling::Exponential`.
+///
+/// Amos's scaled K is exp(z)·K, so exp(-|Re z|)·K = exp(z)·K · exp(-i·Im z)
+/// · [exp(-2·Re z) if Re z > 0]. For Re z > 0 that route overflows in
+/// exp(z)·K although the wanted value is smaller than K, so unscaled K is
+/// used instead. For Re z ≤ 0 the scaled K has the size of the wanted value,
+/// but Amos's scaled K overflow test can fail where unscaled K succeeds
+/// (e.g. ν = 900.3, z = −360, as in the Fortran ZBESK), so unscaled K is the
+/// fallback there.
+fn zbesk_for_i<T: BesselFloat>(
+    z: Complex<T>,
+    fnu: T,
+    scaling: Scaling,
+    y: &mut [Complex<T>],
+) -> Result<(usize, Accuracy), Error> {
+    if scaling == Scaling::Exponential && z.re <= T::zero() {
+        match besk::zbesk(z, fnu, scaling, y) {
+            Ok(r) => {
+                let (sin_a, cos_a) = (-z.im).sin_cos();
+                let rotation = Complex::new(cos_a, sin_a);
+                for v in y.iter_mut() {
+                    *v = *v * rotation;
+                }
+                return Ok(r);
+            }
+            Err(Error::Overflow) => {}
+            Err(e) => return Err(e),
+        }
     }
-    result
+    let r = besk::zbesk(z, fnu, Scaling::Unscaled, y)?;
+    if scaling == Scaling::Exponential {
+        // Two factors exp(-|Re z|/2): exp(-|Re z|) alone is subnormal for
+        // |Re z| > ~708 (f64) / ~87 (f32), where K·exp(-|Re z|) can still be
+        // a normal number.
+        let h = (-z.re.abs() * T::from_f64(0.5)).exp();
+        for v in y.iter_mut() {
+            *v = *v * h * h;
+        }
+    }
+    Ok(r)
 }
 
 /// (-1)^n sign factor for integer order reflection.
@@ -383,14 +410,9 @@ fn besseli_internal<T: BesselFloat>(
     let mut i_buf = [czero];
     let mut k_buf = [czero];
     besi::zbesi(z, abs_nu, scaling, &mut i_buf)?;
-    besk::zbesk(z, abs_nu, scaling, &mut k_buf)?;
+    zbesk_for_i(z, abs_nu, scaling, &mut k_buf)?;
 
-    let mut k_val = k_buf[0];
-    if scaling == Scaling::Exponential {
-        k_val = k_to_i_scaling_correction(z, k_val);
-    }
-
-    Ok(reflect_i_element(abs_nu, i_buf[0], k_val))
+    Ok(reflect_i_element(abs_nu, i_buf[0], k_buf[0]))
 }
 
 #[inline]
@@ -1622,16 +1644,9 @@ fn besseli_seq_neg<T: BesselFloat>(
                 neg,
                 nu.abs(),
                 true,
-                &mut |start, buf| besk::zbesk(z, start, scaling, buf),
+                &mut |start, buf| zbesk_for_i(z, start, scaling, buf),
                 i_fn,
-                &|order, k, i| {
-                    let k = if scaling == Scaling::Exponential {
-                        k_to_i_scaling_correction(z, k)
-                    } else {
-                        k
-                    };
-                    reflect_i_element(order, i, k)
-                },
+                &|order, k, i| reflect_i_element(order, i, k),
                 ws,
             )?;
             if pos.is_empty() {
@@ -2454,9 +2469,17 @@ mod scaling_tests {
 
     /// Compare scaled with exp(c)·unscaled, formed in log space so neither
     /// the factor nor the product overflows. Pairs where either value fails,
-    /// is non-finite, or lies below `floor` (underflow handling) are skipped.
-    fn check<T: BesselFloat>(nus: &[f64], radii: &[f64], floor: f64, tol: f64) {
+    /// is non-finite, or lies below `floor` (underflow handling) are skipped,
+    /// except that scaled I must not fail where unscaled I succeeds and
+    /// exp(c)·unscaled lies in `inside` (well within the range, clear of
+    /// Amos's approximate overflow and underflow tests). Only I is held to
+    /// this: the scaled paths of J, Y, K, and H fail in places where the
+    /// unscaled ones succeed, as in the Fortran (e.g. ZBESK with KODE = 2 at
+    /// ν = 900.3, z = −360), while scaled I with ν < 0 combines I and K in
+    /// this crate's reflection formula.
+    fn check<T: BesselFloat>(nus: &[f64], radii: &[f64], floor: f64, inside: (f64, f64), tol: f64) {
         let to64 = |v: Complex<T>| Complex64::new(v.re.to_f64().unwrap(), v.im.to_f64().unwrap());
+        let ok = |v: Complex64| v.norm().is_finite() && v.norm() > floor;
         let mut compared = 0;
         for (name, unscaled, scaled) in fns::<T>() {
             for &nu in nus {
@@ -2467,11 +2490,20 @@ mod scaling_tests {
                             -core::f64::consts::PI + core::f64::consts::FRAC_PI_6 * f64::from(k);
                         let z = Complex::from_polar(T::from_f64(r), T::from_f64(th));
                         let nu_t = T::from_f64(nu);
-                        let (Ok(u), Ok(s)) = (unscaled(nu_t, z), scaled(nu_t, z)) else {
-                            continue;
+                        let (u, s) = match (unscaled(nu_t, z), scaled(nu_t, z)) {
+                            (Ok(u), Ok(s)) => (to64(u), to64(s)),
+                            (Ok(u), Err(e)) if name == "I" && ok(to64(u)) => {
+                                let u = to64(u);
+                                let m = (u.ln() + log_factor(name, to64(z))).exp().norm();
+                                assert!(
+                                    !(m > inside.0 && m < inside.1),
+                                    "{name}: nu={nu}, z={z:?}: scaled failed with {e:?}, \
+                                     exp(c)*unscaled has norm {m:e}"
+                                );
+                                continue;
+                            }
+                            _ => continue,
                         };
-                        let (u, s) = (to64(u), to64(s));
-                        let ok = |v: Complex64| v.norm().is_finite() && v.norm() > floor;
                         if !ok(u) || !ok(s) {
                             continue;
                         }
@@ -2495,8 +2527,10 @@ mod scaling_tests {
         // Radii past ELIM/2 ≈ 350 with orders up to beyond |z|. Observed up to
         // ~6e-13 (large ν and |z|); a lost or mis-scaled term gives O(1).
         // At ν = -800.5 and -900.3 the K term of the reflection formula for
-        // I dominates while its scaling factor exp(-2·Re z) is below the
-        // smallest normal number.
+        // I dominates while exp(-2·|Re z|) is below the smallest normal
+        // number, and where |ν| is well above |z|, Amos's scaled K overflows
+        // (for Re z < 0 its overflow test fails) although exp(-|Re z|)·K
+        // does not.
         check::<f64>(
             &[
                 -900.3, -800.5, -575.3, -45.7, -0.3, 0.0, 0.3, 2.5, 45.7, 250.0, 575.0, 800.0,
@@ -2504,6 +2538,7 @@ mod scaling_tests {
             ],
             &[0.5, 5.0, 40.0, 200.0, 360.0, 450.0, 600.0],
             1e-290,
+            (1e-280, 1e280),
             1e-10,
         );
     }
@@ -2516,6 +2551,7 @@ mod scaling_tests {
             &[-100.5, -90.3, -25.7, 0.0, 0.3, 2.5, 25.7, 65.0, 90.0, 130.0],
             &[0.5, 5.0, 20.0, 41.0, 50.0, 60.0, 75.0],
             1e-30,
+            (1e-30, 1e30),
             1e-3,
         );
     }
@@ -4463,12 +4499,14 @@ mod seq_tests {
         // scaled Y with 2|Im z| > ELIM, where the K term still dominates. -0.0
         // is an edge case of the sign dispatch; n = 1 is the one-element
         // lattice edge case. For n = 9, ν = -3 / -4 / -7 cover an integer
-        // crossing whose largest |order| is positive / both / negative.
+        // crossing whose largest |order| is positive / both / negative. At
+        // ν = -900.3, |z| = 330 / 360, scaled I needs K where Amos's scaled K
+        // overflows.
         for n in [1, 9] {
             check_seq_grid::<f64>(
                 &[
-                    -200.5, -200.0, -20.0, -12.3, -7.0, -5.3, -4.0, -3.0, -2.5, -0.0, 0.0, 0.4,
-                    13.5, 46.2, 81.7, 121.3, 575.0,
+                    -900.3, -200.5, -200.0, -20.0, -12.3, -7.0, -5.3, -4.0, -3.0, -2.5, -0.0, 0.0,
+                    0.4, 13.5, 46.2, 81.7, 121.3, 575.0,
                 ],
                 &[
                     0.3, 3.0, 17.0, 45.0, 120.0, 330.0, 360.0, 666.0, 698.0, 705.0, 709.0,
@@ -4506,11 +4544,12 @@ mod seq_tests {
     fn seq_matches_single_grid_f32() {
         // At |z| = 90, low orders overflow but ν = -60 does not. ν = 70 at
         // |z| = 45 reaches scaled Y with 2|Im z| > ELIM (K term dominant).
+        // ν = -100.5 at |z| = 50 as ν = -900.3 at |z| = 360 in f64.
         check_seq_grid::<f32>(
             &[
-                -60.0, -25.5, -9.0, -4.6, -0.0, 0.0, 0.4, 7.5, 21.2, 29.9, 46.3, 70.0,
+                -100.5, -60.0, -25.5, -9.0, -4.6, -0.0, 0.0, 0.4, 7.5, 21.2, 29.9, 46.3, 70.0,
             ],
-            &[0.3, 3.0, 17.0, 45.0, 70.0, 90.0],
+            &[0.3, 3.0, 17.0, 45.0, 50.0, 70.0, 90.0],
             &ARGS,
             9,
             TOL_GRID_F32,
