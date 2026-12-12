@@ -10,6 +10,7 @@ use crate::machine::BesselFloat;
 
 /// Status of the computation result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Accuracy {
     /// No significant precision loss detected during computation.
     Normal,
@@ -27,6 +28,7 @@ pub enum Accuracy {
 /// Simplified convenience functions (`airy`, `biry`, …) do not expose
 /// this type; they return only the computed value and discard the status.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct AiryResult<T: BesselFloat> {
     /// Computed function value.
     pub value: Complex<T>,
@@ -39,6 +41,7 @@ pub struct AiryResult<T: BesselFloat> {
 /// Result of a sequence computation into a caller-provided slice, returned by
 /// `_seq_into` functions (e.g., [`besselk_seq_into`](crate::besselk_seq_into)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct SeqInfo {
     /// Number of components set to zero due to underflow.
     pub underflow_count: usize,
@@ -55,6 +58,7 @@ pub struct SeqInfo {
 /// this type; they return only the computed value and discard the status.
 #[cfg(feature = "std")]
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct BesselResult<T: BesselFloat> {
     /// Computed function values for orders ν, ν+1, ..., ν+n-1.
     pub values: Vec<Complex<T>>,
@@ -135,6 +139,7 @@ pub(crate) enum AiryDerivative {
 /// Returned as the `Err` variant of all public functions. For computations
 /// that succeed but with reduced accuracy, see [`Accuracy`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Error {
     /// Invalid input (e.g., non-finite z or ν, z=0 for K, H, Y (except at
     /// negative half-integer orders), and J, I of negative non-integer order,
@@ -171,3 +176,115 @@ impl fmt::Display for Error {
 }
 
 impl core::error::Error for Error {}
+
+/// Doctests for `#[non_exhaustive]` on the public result and error types.
+///
+/// Matching `Error` or `Accuracy` needs a wildcard arm:
+///
+/// ```compile_fail,E0004
+/// use complex_bessel::Error;
+/// fn code(e: Error) -> u8 {
+///     match e {
+///         Error::InvalidInput => 1,
+///         Error::Overflow => 2,
+///         Error::TotalPrecisionLoss => 3,
+///         Error::ConvergenceFailure => 4,
+///     }
+/// }
+/// ```
+///
+/// ```compile_fail,E0004
+/// use complex_bessel::Accuracy;
+/// fn code(a: Accuracy) -> u8 {
+///     match a {
+///         Accuracy::Normal => 0,
+///         Accuracy::Reduced => 1,
+///     }
+/// }
+/// ```
+///
+/// Control:
+///
+/// ```
+/// # #![allow(unreachable_patterns)]
+/// use complex_bessel::{Accuracy, Error};
+/// fn code(e: Error, a: Accuracy) -> u8 {
+///     let e = match e {
+///         Error::InvalidInput => 1,
+///         Error::Overflow => 2,
+///         Error::TotalPrecisionLoss => 3,
+///         Error::ConvergenceFailure => 4,
+///         _ => 5,
+///     };
+///     let a = match a {
+///         Accuracy::Normal => 0,
+///         Accuracy::Reduced => 1,
+///         _ => 2,
+///     };
+///     e + a
+/// }
+/// assert_eq!(code(Error::Overflow, Accuracy::Reduced), 3);
+/// ```
+///
+/// The result structs can be neither built by a literal nor destructured
+/// without `..`:
+///
+/// ```compile_fail,E0639
+/// use complex_bessel::{Accuracy, SeqInfo};
+/// let _ = SeqInfo { underflow_count: 0, status: Accuracy::Normal };
+/// ```
+///
+/// ```compile_fail,E0638
+/// use complex_bessel::SeqInfo;
+/// fn parts(info: SeqInfo) -> usize {
+///     let SeqInfo { underflow_count, status: _ } = info;
+///     underflow_count
+/// }
+/// ```
+///
+/// ```compile_fail,E0638
+/// use complex_bessel::AiryResult;
+/// fn parts(r: AiryResult<f64>) -> f64 {
+///     let AiryResult { value, status: _ } = r;
+///     value.re
+/// }
+/// ```
+///
+/// Control:
+///
+/// ```
+/// use complex_bessel::{AiryResult, Scaling, SeqInfo, airy_raw, besselk_seq_into};
+/// use num_complex::Complex;
+/// let z = Complex::new(1.0_f64, 0.5);
+/// let mut out = [Complex::new(0.0, 0.0); 3];
+/// let SeqInfo { underflow_count, .. } = besselk_seq_into(0.0, z, Scaling::Unscaled, &mut out)
+///     .unwrap();
+/// let AiryResult { value, .. } = airy_raw(z, Scaling::Unscaled).unwrap();
+/// assert_eq!(underflow_count, 0);
+/// assert!(value.re.is_finite());
+/// ```
+#[cfg(doctest)]
+pub struct NonExhaustiveDoctests;
+
+/// Doctests for `#[non_exhaustive]` on `BesselResult` (std only, so the
+/// compile_fail case cannot pass for lack of the type).
+///
+/// ```compile_fail,E0638
+/// use complex_bessel::BesselResult;
+/// fn parts(r: BesselResult<f64>) -> usize {
+///     let BesselResult { values, underflow_count: _, status: _ } = r;
+///     values.len()
+/// }
+/// ```
+///
+/// Control:
+///
+/// ```
+/// use complex_bessel::{BesselResult, Scaling, besselk_seq};
+/// use num_complex::Complex;
+/// let BesselResult { values, .. } =
+///     besselk_seq(0.0, Complex::new(1.0_f64, 0.5), 3, Scaling::Unscaled).unwrap();
+/// assert_eq!(values.len(), 3);
+/// ```
+#[cfg(all(doctest, feature = "std"))]
+pub struct NonExhaustiveStdDoctests;

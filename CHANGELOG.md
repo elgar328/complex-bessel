@@ -12,6 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `BesselFloat` is sealed: it is implemented for `f32` and `f64` only and
   can no longer be implemented outside the crate. Generic code bounded by
   `BesselFloat` keeps all `num_traits::Float` methods.
+- `Error`, `Accuracy`, `SeqInfo`, `AiryResult`, and `BesselResult` are
+  `#[non_exhaustive]`, so variants and fields can be added without a breaking
+  release. A `match` on `Error` or `Accuracy` needs a `_` arm, and the result
+  structs can no longer be built with a struct literal or destructured
+  without `..`; reading their fields is unchanged.
 - Large orders (ν above about 86 for f64, 34 for f32) computed by Amos's
   region-2 uniform asymptotic expansion (I and K near the imaginary axis; J,
   Y, and H near the real axis) are about 5% faster, and K and H sequences
