@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Large orders (ν above about 86 for f64, 34 for f32) computed by Amos's
+  region-2 uniform asymptotic expansion (I and K near the imaginary axis; J,
+  Y, and H near the real axis) are about 5% faster, and K and H sequences
+  there that need analytic continuation about 13% faster. Results are
+  unchanged bit for bit.
+
 ### Fixed
 
 - `besseli_scaled`, and `besseli_seq` and `besseli_seq_into` with
