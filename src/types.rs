@@ -16,8 +16,8 @@ pub enum Accuracy {
     /// Result computed but may have lost more than half of significant digits.
     ///
     /// Triggered when:
-    /// - Bessel functions: |z| or |ν| exceeds ~32767 (f64)
-    /// - Airy functions: |z| exceeds ~1024 (f64)
+    /// - Bessel functions: |z| or |ν| exceeds ~32767 (f64) or ~2048 (f32)
+    /// - Airy functions: |z| exceeds ~1024 (f64) or ~161 (f32)
     Reduced,
 }
 
