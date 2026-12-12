@@ -43,8 +43,7 @@ pub(crate) fn zmlri<T: BesselFloat>(
     let ack = (at + one) * raz;
     let rho = ack + (ack * ack - one).sqrt();
     let rho2 = rho * rho;
-    let mut tst = (rho2 + rho2) / ((rho2 - one) * (rho - one));
-    tst = tst / tol;
+    let mut tst = (rho2 + rho2) / ((rho2 - one) * (rho - one)) / tol;
 
     // Compute relative truncation error index for series (Fortran lines 3367-3381)
     let mut ak = at;
@@ -100,7 +99,7 @@ pub(crate) fn zmlri<T: BesselFloat>(
                 refined = true;
             }
         }
-        if !found && k == 0 {
+        if !found {
             // Convergence failure (Fortran label 110)
             return -2;
         }
@@ -138,34 +137,30 @@ pub(crate) fn zmlri<T: BesselFloat>(
     y[n - 1] = p2;
 
     // Continue backward recurrence storing Y values (Fortran DO 60)
-    if n > 1 {
-        for i in 2..=n {
-            let pt = p2;
-            p2 = p1 + rz * pt * (fkk + fnf);
-            p1 = pt;
-            ak = one - tfnf / (fkk + tfnf);
-            let ack_val = bk * ak;
-            sum = sum + p1 * (ack_val + bk);
-            bk = ack_val;
-            fkk = fkk - one;
-            // M = N - I + 1 (Fortran 1-based) → 0-based: n - i
-            let m = n - i;
-            y[m] = p2;
-        }
+    for i in 2..=n {
+        let pt = p2;
+        p2 = p1 + rz * pt * (fkk + fnf);
+        p1 = pt;
+        ak = one - tfnf / (fkk + tfnf);
+        let ack_val = bk * ak;
+        sum = sum + p1 * (ack_val + bk);
+        bk = ack_val;
+        fkk = fkk - one;
+        // M = N - I + 1 (Fortran 1-based) → 0-based: n - i
+        let m = n - i;
+        y[m] = p2;
     }
 
     // Continue backward recurrence for normalization (Fortran DO 80)
-    if ifnu > 0 {
-        for _i in 1..=ifnu {
-            let pt = p2;
-            p2 = p1 + rz * pt * (fkk + fnf);
-            p1 = pt;
-            ak = one - tfnf / (fkk + tfnf);
-            let ack_val = bk * ak;
-            sum = sum + p1 * (ack_val + bk);
-            bk = ack_val;
-            fkk = fkk - one;
-        }
+    for _i in 1..=ifnu {
+        let pt = p2;
+        p2 = p1 + rz * pt * (fkk + fnf);
+        p1 = pt;
+        ak = one - tfnf / (fkk + tfnf);
+        let ack_val = bk * ak;
+        sum = sum + p1 * (ack_val + bk);
+        bk = ack_val;
+        fkk = fkk - one;
     }
 
     // Label 90: compute normalization constant (Fortran lines 3494-3521)
@@ -190,7 +185,7 @@ pub(crate) fn zmlri<T: BesselFloat>(
     let cnorm = ck_n * pt_n;
 
     // Normalize all Y values (Fortran DO 100)
-    for y_item in y.iter_mut().take(n) {
+    for y_item in y.iter_mut() {
         *y_item = *y_item * cnorm;
     }
 

@@ -84,12 +84,12 @@ pub(crate) fn zbuni<T: BesselFloat>(
 
     // Compute 2 values at boosted order (Fortran lines 6700-6711)
     let mut cy = [czero; 2];
-    let (_nlast_val, nw) = if iform == 1 {
-        let result = zuni1(z, gnu, kode, &mut cy, fnul, tol, elim, alim);
-        (result.nlast as usize, result.nz)
+    // NLAST of this call is nonzero only together with NW > 0, which returns
+    // NLAST = N below (Fortran label 90), so it is not needed
+    let nw = if iform == 1 {
+        zuni1(z, gnu, kode, &mut cy, fnul, tol, elim, alim).nz
     } else {
-        let result = zuni2(z, gnu, kode, &mut cy, fnul, tol, elim, alim);
-        (result.nlast as usize, result.nz)
+        zuni2(z, gnu, kode, &mut cy, fnul, tol, elim, alim).nz
     };
 
     if nw < 0 {

@@ -100,7 +100,6 @@ pub(crate) fn zasyi<T: BesselFloat>(
     }
 
     // Main asymptotic expansion loop (Fortran DO 70, lines 3897-3948)
-    let mut dfnu_val = dfnu0;
     for k in 0..il {
         let sqk0 = fdn - one;
         let atol = s * sqk0.abs();
@@ -146,15 +145,11 @@ pub(crate) fn zasyi<T: BesselFloat>(
         }
 
         // Update fdn, negate p1, store result (Fortran lines 3942-3947)
-        fdn = fdn + eight * dfnu_val + T::from_f64(4.0);
+        fdn = fdn + eight * dfnu0 + T::from_f64(4.0);
         p1 = -p1;
         // M = N - IL + K + 1 (Fortran 1-based) → 0-based: n - il + k
         let m = n - il + k;
         y[m] = s2 * ak1;
-
-        if k == 0 {
-            dfnu_val = dfnu_val + one; // For next iteration (il=2)
-        }
     }
 
     // Backward recurrence (decreasing order) for the remaining terms (Fortran lines 3949-3970)
@@ -162,12 +157,11 @@ pub(crate) fn zasyi<T: BesselFloat>(
         return nz;
     }
 
-    let nn = n;
-    let mut k_idx: isize = nn as isize - 3;
-    let mut ak_rec = T::from_f64((nn - 2) as f64);
+    let mut k_idx: isize = n as isize - 3;
+    let mut ak_rec = T::from_f64((n - 2) as f64);
     let rz = reciprocal_z(z);
 
-    for _ in 2..nn {
+    for _ in 2..n {
         let ki = k_idx as usize;
         y[ki] = mul_add_scalar(rz * y[ki + 1], ak_rec + fnu, y[ki + 2]);
         ak_rec = ak_rec - one;
@@ -177,7 +171,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
     if deferred_exp {
         // Multiply by exp(cz) (Fortran lines 3964-3970)
         let cz_exp = cz.exp();
-        for y_item in y.iter_mut().take(nn) {
+        for y_item in y.iter_mut() {
             *y_item = *y_item * cz_exp;
         }
     }

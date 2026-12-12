@@ -300,7 +300,7 @@ pub(crate) fn zunk2<T: BesselFloat>(
         let mut c1r_rec = csrr[kflag - 1];
         let mut ascle = bry[kflag - 1];
 
-        for y_item in y.iter_mut().take(n).skip(ib - 1) {
+        for y_item in y.iter_mut().skip(ib - 1) {
             let prev = s2;
             s2 = mul_add(ck, prev, s1);
             s1 = prev;
