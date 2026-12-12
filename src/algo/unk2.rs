@@ -248,7 +248,9 @@ pub(crate) fn zunk2<T: BesselFloat>(
 
     let ib = i_exit + 1;
 
-    if ib <= n {
+    // The last-member ZUNHJ parameters (Fortran PHID..BSUMD) are kept for
+    // phase 3, which reuses them at label 210.
+    let last = if ib <= n {
         // Test last member (Fortran lines 6368-6406)
         let fn_last = fnu + T::from_f64((n - 1) as f64);
         let ipard = if mr != 0 {
@@ -323,7 +325,10 @@ pub(crate) fn zunk2<T: BesselFloat>(
             s2 = s2 * cssr[kflag - 1];
             c1r_rec = csrr[kflag - 1];
         }
-    }
+        Some(result_last)
+    } else {
+        None
+    };
 
     // ── Phase 3: Analytic continuation (Fortran lines 6444-6660) ──
     if mr == 0 {
@@ -377,9 +382,9 @@ pub(crate) fn zunk2<T: BesselFloat>(
                 asum_arr[jj],
                 bsum_arr[jj],
             )
-        } else if kk_idx == n && ib_ac < n {
-            // label 210: fresh computation
-            let r = zunhj(zn, fn_val, SumOption::Full, tol);
+        } else if let Some(r) = last.filter(|_| kk_idx == n) {
+            // First iteration with IB < N: GO TO 210 with the parameters of
+            // the last-member test (same order, IPARD = 0 since MR != 0)
             (r.phi, r.arg, r.zeta1, r.zeta2, r.asum, r.bsum)
         } else if kk_idx == ib_ac || kk_idx == ic {
             // label 172: reuse cached
