@@ -21,7 +21,7 @@ pub(crate) const SEQ_WORKSPACE: usize = 64;
 pub(crate) enum Workspace<'a, T: BesselFloat> {
     /// A `SEQ_WORKSPACE` array on the stack; long sequences go in chunks.
     Stack,
-    /// A heap buffer of the full length; every function is one Amos call.
+    /// A heap buffer long enough that every function is one Amos call.
     #[cfg(feature = "std")]
     Heap,
     /// A given buffer (part of an outer workspace, or a length chosen by
@@ -30,7 +30,7 @@ pub(crate) enum Workspace<'a, T: BesselFloat> {
 }
 
 /// Run `f` with the workspace described by `ws`; `len` is the length a heap
-/// buffer needs to cover the whole sequence.
+/// buffer needs for one Amos call per function.
 #[inline]
 #[cfg_attr(not(feature = "std"), allow(unused_variables))]
 pub(crate) fn with_workspace<T: BesselFloat, R>(

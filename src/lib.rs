@@ -1320,8 +1320,9 @@ type SeqFn<'a, T> = dyn FnMut(T, &mut [Complex<T>]) -> Result<(usize, Accuracy),
 // Orders ν, ν+1, …, ν+n−1 with ν < 0 are computed at |order| and reflected.
 // Everything happens in `out`; only the secondary function of the non-integer
 // reflection formulas (none for half-integer J and Y, where cos(νπ) = 0) and
-// Y's K values need a workspace: the full length on
-// the heap for `_seq`, or a fixed stack buffer filled in chunks for `_seq_into`.
+// Y's K values need a workspace: on the heap for `_seq`, long enough for one
+// Amos call per function, or a fixed stack buffer filled in chunks for
+// `_seq_into`.
 
 /// Set `out[j]` = f(|ν+j|) when the |orders| form a single lattice: all
 /// orders negative (nc == n), or ν an integer whose orders cross zero.
@@ -1528,8 +1529,9 @@ fn besselj_seq_neg<T: BesselFloat>(
         status
     } else if utils::cospi(nu.abs()) == T::zero() {
         // Half-integer |ν|: cos(νπ) = 0, so the negative orders need only Y
-        // (into `out`, its K values into the workspace)
-        with_workspace(ws, n, |ws| {
+        // (into `out`, its K values for the nc negative orders into the
+        // workspace)
+        with_workspace(ws, nc, |ws| {
             let abs_nu = nu.abs();
             let czero = Complex::new(T::zero(), T::zero());
             let (neg, pos) = out.split_at_mut(nc);
@@ -1547,8 +1549,8 @@ fn besselj_seq_neg<T: BesselFloat>(
         })?
     } else {
         // J into `out`, Y into one half of the workspace and Y's K values
-        // into the other (J first, as before)
-        with_workspace(ws, 2 * n, |ws| {
+        // into the other, nc each (J first, as before)
+        with_workspace(ws, 2 * nc, |ws| {
             let (neg, pos) = out.split_at_mut(nc);
             let (y_buf, k_buf) = ws.split_at_mut(ws.len() / 2);
             let status1 = reflect_lattice(
@@ -1594,8 +1596,16 @@ fn bessely_seq_neg<T: BesselFloat>(
     if z == Complex::new(T::zero(), T::zero()) && !(half_int && nc == n) {
         return Err(Error::InvalidInput);
     }
-    // Heap: Y's K values only, or also the Y values of the reflection formula
-    let ws_len = if is_int || half_int { n } else { 2 * n };
+    // Heap: Y's K values for the call that covers all |orders| (integer ν),
+    // or for the n − nc positive orders, and for non-integer ν also Y and its
+    // K values for the nc negative orders (two halves of at least nc each)
+    let ws_len = if is_int {
+        n
+    } else if half_int {
+        n - nc
+    } else {
+        (2 * nc).max(n - nc)
+    };
     let status = with_workspace(ws, ws_len, |ws| {
         if is_int {
             let f = &mut |start, buf: &mut [Complex<T>]| {
@@ -1669,8 +1679,8 @@ fn besseli_seq_neg<T: BesselFloat>(
         // test uses the last order and length of the call, so splitting K
         // could fail where the whole call succeeds, while I's tests only get
         // more lenient in later chunks. The first I chunk goes first to keep
-        // the I-then-K order.
-        with_workspace(ws, n, |ws| {
+        // the I-then-K order. I covers the nc negative orders.
+        with_workspace(ws, nc, |ws| {
             let (neg, pos) = out.split_at_mut(nc);
             let status1 = reflect_lattice(
                 neg,
@@ -4989,9 +4999,13 @@ mod seq_vec_tests {
     use super::*;
     use num_complex::Complex64;
 
-    /// `_seq` gives every function a heap workspace of the full length, so each
-    /// is one Amos call (as in 0.4), unlike the stack chunks of `_seq_into`.
-    /// These long sequences span several stack chunks.
+    /// `_seq` gives every function a heap workspace long enough for one Amos
+    /// call (as in 0.4), unlike the stack chunks of `_seq_into`: it must match
+    /// a workspace of 2n, which holds every function whole. The reference
+    /// workspace starts as NaN, so a read of an unwritten element would show.
+    /// Half-integers above FNUL (≈ 85) are needed to see a short K workspace
+    /// in J: below it, K's recurrence makes chunked K bit-exact. The longer
+    /// sequences span several stack chunks.
     #[test]
     fn seq_computes_each_function_in_one_call() {
         type Seq = fn(f64, Complex64, usize, Scaling) -> Result<BesselResult<f64>, Error>;
@@ -5002,67 +5016,61 @@ mod seq_vec_tests {
             &mut [Complex64],
             Workspace<'a, f64>,
         ) -> Result<SeqInfo, Error>;
-        let cases: [(Seq, Impl, f64, Complex64); 6] = [
-            (
-                bessely_seq,
-                bessely_seq_impl,
-                0.4,
-                Complex64::from_polar(25.0, 0.5),
-            ),
-            (
-                bessely_seq,
-                bessely_seq_impl,
-                -40.3,
-                Complex64::from_polar(17.0, -1.0),
-            ),
-            (
-                besselj_seq,
-                besselj_seq_impl,
-                -80.3,
-                Complex64::from_polar(45.0, 3.0),
-            ),
-            (
-                besseli_seq,
-                besseli_seq_impl,
-                -40.3,
-                Complex64::from_polar(17.0, 2.2),
-            ),
-            // Half-integer |ν|: one function for the negative orders
-            (
-                besselj_seq,
-                besselj_seq_impl,
-                -80.5,
-                Complex64::from_polar(45.0, 3.0),
-            ),
-            (
-                bessely_seq,
-                bessely_seq_impl,
-                -80.5,
-                Complex64::from_polar(17.0, -1.0),
-            ),
+        let fns: [(&str, Seq, Impl); 3] = [
+            ("J", besselj_seq, besselj_seq_impl),
+            ("Y", bessely_seq, bessely_seq_impl),
+            ("I", besseli_seq, besseli_seq_impl),
         ];
-        const N: usize = 100;
-        for (seq, imp, nu, z) in cases {
-            let r = seq(nu, z, N, Scaling::Unscaled).unwrap();
-            let mut out = [Complex64::new(0.0, 0.0); N];
-            let mut ws = [Complex64::new(0.0, 0.0); 2 * N];
-            let info = imp(
-                nu,
-                z,
-                Scaling::Unscaled,
-                &mut out,
-                Workspace::Slice(&mut ws),
-            )
-            .unwrap();
-            assert_eq!(
-                (r.underflow_count, r.status),
-                (info.underflow_count, info.status)
-            );
-            for (j, (x, y)) in r.values.iter().zip(out.iter()).enumerate() {
-                assert!(
-                    x.re.to_bits() == y.re.to_bits() && x.im.to_bits() == y.im.to_bits(),
-                    "nu={nu}, z={z:?}, j={j}: {x:?} vs {y:?}"
-                );
+        const N: usize = 128;
+        // Integer, half-integer, and other ν: all orders negative, or crossing
+        let nus = [
+            0.4, -2.0, -30.0, -0.5, -2.5, -40.5, -90.5, -127.5, -200.5, -0.3, -2.7, -45.3, -127.6,
+        ];
+        let zs = [
+            Complex64::new(0.4, 0.1),
+            Complex64::from_polar(17.0, -1.0),
+            Complex64::from_polar(25.0, 0.5),
+            Complex64::from_polar(45.0, 3.0),
+            Complex64::new(-30.0, 0.0),
+        ];
+        for (name, seq, imp) in fns {
+            for nu in nus {
+                for z in zs {
+                    for n in [1, 2, 5, 40, N] {
+                        for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                            let r = seq(nu, z, n, scaling);
+                            let mut out = [Complex64::new(0.0, 0.0); N];
+                            let mut ws = [Complex64::new(f64::NAN, f64::NAN); 2 * N];
+                            let info = imp(
+                                nu,
+                                z,
+                                scaling,
+                                &mut out[..n],
+                                Workspace::Slice(&mut ws[..2 * n]),
+                            );
+                            let ctx = alloc::format!("{name} {scaling:?}: nu={nu}, z={z:?}, n={n}");
+                            let (r, info) = match (r, info) {
+                                (Ok(r), Ok(info)) => (r, info),
+                                (r, info) => {
+                                    assert_eq!(r.err(), info.err(), "{ctx}");
+                                    continue;
+                                }
+                            };
+                            assert_eq!(
+                                (r.underflow_count, r.status),
+                                (info.underflow_count, info.status),
+                                "{ctx}"
+                            );
+                            for (j, (x, y)) in r.values.iter().zip(out.iter()).enumerate() {
+                                assert!(
+                                    x.re.to_bits() == y.re.to_bits()
+                                        && x.im.to_bits() == y.im.to_bits(),
+                                    "{ctx}, j={j}: {x:?} vs {y:?}"
+                                );
+                            }
+                        }
+                    }
+                }
             }
         }
     }
