@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `BesselFloat` is sealed: it is implemented for `f32` and `f64` only and
+  can no longer be implemented outside the crate. Generic code bounded by
+  `BesselFloat` keeps all `num_traits::Float` methods.
 - Large orders (ν above about 86 for f64, 34 for f32) computed by Amos's
   region-2 uniform asymptotic expansion (I and K near the imaginary axis; J,
   Y, and H near the real axis) are about 5% faster, and K and H sequences
@@ -48,6 +51,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `InvalidInput` for every |ν|, as documented; finite values (J and I at
   integer orders, Y at negative half-integers) still give
   `TotalPrecisionLoss` beyond the range limit, as J does for ν ≥ 0.
+
+### Removed
+
+- The Amos machine constants and helpers of `BesselFloat` (`MACH_EPSILON`,
+  `MACH_TINY`, `MACH_HUGE`, `MACH_DIGITS`, `MACH_MIN_EXP`, `MACH_MAX_EXP`,
+  `from_f64`, `tol`, `fnul`, `rl`, `elim`, `alim`, `fma`) are no longer
+  public. To convert an `f64` in generic code, use `num_traits::cast(x)` or
+  `<T as NumCast>::from(x)` (both return an `Option`).
+- The `machine` and `types` module paths. Their public items are available
+  at the crate root (e.g. `complex_bessel::Error`), as before.
 
 ## [0.5.0] - 2026-11-15
 

@@ -137,6 +137,7 @@ pub(crate) fn zrati<T: BesselFloat>(z: Complex<T>, fnu: T, cy: &mut [Complex<T>]
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::machine::Sealed;
     use num_complex::Complex64;
 
     #[test]

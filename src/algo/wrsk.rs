@@ -104,6 +104,7 @@ pub(crate) fn zwrsk<T: BesselFloat>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::machine::Sealed;
     use num_complex::Complex64;
 
     #[test]

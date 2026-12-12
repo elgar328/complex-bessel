@@ -4,11 +4,68 @@
 
 use num_traits::Float;
 
-/// Floating-point trait for Bessel and Airy function computation.
+/// Floating-point type accepted by the Bessel and Airy functions.
 ///
-/// Implemented for `f64` and `f32`. Provides machine constants and
-/// derived thresholds used by the Amos algorithm.
-pub trait BesselFloat: Float + core::fmt::Debug + 'static {
+/// Implemented for `f64` and `f32` only. The trait is sealed: it cannot be
+/// implemented outside this crate, and the machine constants the Amos
+/// algorithm needs are internal. Generic code bounded by `BesselFloat` can
+/// use all [`Float`] methods.
+#[allow(private_bounds)] // `Sealed` is crate-private on purpose
+pub trait BesselFloat: Float + core::fmt::Debug + 'static + Sealed {}
+
+impl BesselFloat for f64 {}
+impl BesselFloat for f32 {}
+
+/// Crate-private supertrait of [`BesselFloat`]: seals it and holds the
+/// machine constants and derived thresholds used by the Amos algorithm.
+///
+/// Being `pub(crate)`, its items cannot be named or called from outside the
+/// crate, even through a `T: BesselFloat` bound.
+///
+/// ```compile_fail,E0624
+/// fn f<T: complex_bessel::BesselFloat>() -> T {
+///     T::elim()
+/// }
+/// ```
+///
+/// ```compile_fail,E0624
+/// fn f<T: complex_bessel::BesselFloat>() -> T {
+///     T::MACH_EPSILON
+/// }
+/// ```
+///
+/// ```compile_fail,E0624
+/// fn f<T: complex_bessel::BesselFloat>(x: T) -> T {
+///     x.fma(x, x)
+/// }
+/// ```
+///
+/// Control: the same bound gives the `Float` methods.
+///
+/// ```
+/// fn f<T: complex_bessel::BesselFloat>(x: T) -> T {
+///     x.mul_add(x, T::epsilon())
+/// }
+/// assert_eq!(f(2.0_f64), 4.0 + f64::EPSILON);
+/// ```
+///
+/// The `machine` and `types` modules are private; their public items are
+/// re-exported at the crate root.
+///
+/// ```compile_fail,E0603
+/// use complex_bessel::machine::BesselFloat;
+/// ```
+///
+/// ```compile_fail,E0603
+/// use complex_bessel::types::Error;
+/// ```
+///
+/// Control:
+///
+/// ```
+/// use complex_bessel::{BesselFloat, Error};
+/// ```
+pub(crate) trait Sealed: Sized {
     /// Machine epsilon, the spacing at 1 (D1MACH(4) / R1MACH(4)).
     const MACH_EPSILON: Self;
     /// Smallest positive normal number (D1MACH(1) / R1MACH(1)).
@@ -17,10 +74,6 @@ pub trait BesselFloat: Float + core::fmt::Debug + 'static {
     const MACH_HUGE: Self;
     /// Number of binary digits in the mantissa (I1MACH(14) / I1MACH(11)).
     const MACH_DIGITS: i32;
-    /// Minimum binary exponent (I1MACH(15) / I1MACH(12)).
-    const MACH_MIN_EXP: i32;
-    /// Maximum binary exponent (I1MACH(16) / I1MACH(13)).
-    const MACH_MAX_EXP: i32;
 
     /// Infallible conversion from f64.
     ///
@@ -36,7 +89,8 @@ pub trait BesselFloat: Float + core::fmt::Debug + 'static {
     /// Asymptotic region boundary: 1.2*DIG + 3, where DIG = log10(2) * (DIGITS - 1).
     fn rl() -> Self;
     /// Approximate exponential over- and underflow limit (exp(±ELIM) is about
-    /// 1e3 inside the range): 2.303*(K*R1M5 - 3), K = min(|MIN_EXP|, MAX_EXP).
+    /// 1e3 inside the range): 2.303*(K*R1M5 - 3), K = min(|EMIN|, EMAX) with
+    /// the I1MACH exponent limits: K = 1021 (f64), 125 (f32).
     fn elim() -> Self;
     /// Start of the bands near the limits where scaled arithmetic is done
     /// (exp(-ALIM) = exp(-ELIM)/TOL, exp(ALIM) = exp(ELIM)·TOL):
@@ -54,13 +108,11 @@ pub trait BesselFloat: Float + core::fmt::Debug + 'static {
     fn fma(self, a: Self, b: Self) -> Self;
 }
 
-impl BesselFloat for f64 {
+impl Sealed for f64 {
     const MACH_EPSILON: f64 = 2.220446049250313e-16;
     const MACH_TINY: f64 = 2.2250738585072014e-308;
     const MACH_HUGE: f64 = 1.7976931348623157e+308;
     const MACH_DIGITS: i32 = 53;
-    const MACH_MIN_EXP: i32 = -1021;
-    const MACH_MAX_EXP: i32 = 1024;
 
     #[inline]
     fn from_f64(x: f64) -> f64 {
@@ -103,13 +155,11 @@ impl BesselFloat for f64 {
 // Derived constants are written at full f64 precision to document the exact
 // formula results; the compiler rounds to f32 at compile time.
 #[allow(clippy::excessive_precision)]
-impl BesselFloat for f32 {
+impl Sealed for f32 {
     const MACH_EPSILON: f32 = 1.1920929e-7;
     const MACH_TINY: f32 = 1.1754944e-38;
     const MACH_HUGE: f32 = 3.4028235e+38;
     const MACH_DIGITS: i32 = 24;
-    const MACH_MIN_EXP: i32 = -125;
-    const MACH_MAX_EXP: i32 = 128;
 
     #[inline]
     fn from_f64(x: f64) -> f32 {

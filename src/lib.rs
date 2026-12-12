@@ -198,8 +198,8 @@ pub(crate) mod besi;
 pub(crate) mod besj;
 pub(crate) mod besk;
 pub(crate) mod besy;
-pub mod machine;
-pub mod types;
+pub(crate) mod machine;
+pub(crate) mod types;
 pub(crate) mod utils;
 
 pub use machine::BesselFloat;
