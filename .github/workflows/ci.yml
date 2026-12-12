@@ -45,6 +45,9 @@ jobs:
       - name: Test (no_std)
         run: cargo test --no-default-features
 
+      - name: Example (no_std)
+        run: cargo run --example seq_into --no-default-features
+
   msrv:
     name: MSRV (1.85)
     runs-on: ubuntu-latest
