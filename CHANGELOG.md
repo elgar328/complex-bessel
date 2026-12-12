@@ -32,6 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the error down by recurrence: I from ν = 0 at z = 0.475 + 1e-19i with n = 132
   gave Im I₁ = 5.18e-20 instead of 5.43e-20. Results away from underflow are
   unchanged bit for bit.
+- At z = 0, J, Y, and I with ν < 0 and |ν| beyond the range limit (~1.07e9
+  for f64, ~4.2e6 for f32) returned `Error::TotalPrecisionLoss` instead of
+  `Error::InvalidInput` for some orders where the function is infinite, e.g.
+  J and Y at ν = −1e10 − 0.3, I at ν = −1e10 − 0.5, and Y at integer
+  ν ≤ −2⁶³, which was treated as a non-integer order. Infinite values now give
+  `InvalidInput` for every |ν|, as documented; finite values (J and I at
+  integer orders, Y at negative half-integers) still give
+  `TotalPrecisionLoss` beyond the range limit, as J does for ν ≥ 0.
 
 ## [0.5.0] - 2026-11-15
 

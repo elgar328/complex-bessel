@@ -206,16 +206,11 @@ use utils::{Workspace, with_workspace};
 
 // ── Helper: integer order detection ──
 
-/// Check if `nu` is an integer (of either sign) that fits in `i64`.
-/// Returns `Some(n)` if so.
+/// Check if `nu` is a finite integer (of either sign), including those
+/// beyond the `i64` range.
 #[inline]
-fn as_integer<T: BesselFloat>(nu: T) -> Option<i64> {
-    if nu == nu.floor() {
-        // Safe conversion: orders beyond i64 range are not practical
-        nu.to_i64()
-    } else {
-        None
-    }
+fn is_integer<T: BesselFloat>(nu: T) -> bool {
+    nu.is_finite() && nu == nu.floor()
 }
 
 // ── Element-wise reflection helpers (shared by single-value and _seq) ──
@@ -296,10 +291,15 @@ fn zbesk_for_i<T: BesselFloat>(
     Ok(r)
 }
 
-/// (-1)^n sign factor for integer order reflection.
+/// (-1)^n sign factor for integer order reflection. Integers beyond the
+/// `i64` range are even (multiples of 2^11 in f64 and 2^40 in f32).
 #[inline]
-fn integer_sign<T: BesselFloat>(n: i64) -> T {
-    if n % 2 == 0 { T::one() } else { -T::one() }
+fn integer_sign<T: BesselFloat>(n: T) -> T {
+    if n.to_i64().unwrap_or(0) % 2 == 0 {
+        T::one()
+    } else {
+        -T::one()
+    }
 }
 
 // ── Internal: compute with given scaling for negative order support ──
@@ -321,10 +321,16 @@ fn besselj_value<T: BesselFloat>(
     let abs_nu = nu.abs();
 
     // Integer shortcut: J_{-n}(z) = (-1)^n * J_n(z)
-    if let Some(n) = as_integer(abs_nu) {
+    if is_integer(abs_nu) {
         let mut y = [czero];
         besj::zbesj(z, abs_nu, scaling, &mut y)?;
-        return Ok(y[0] * integer_sign::<T>(n));
+        return Ok(y[0] * integer_sign(abs_nu));
+    }
+
+    // J_{−ν}(0) is infinite for non-integer ν. Checked before any Amos call,
+    // which would report a huge |ν| as TotalPrecisionLoss first.
+    if z == czero {
+        return Err(Error::InvalidInput);
     }
 
     // Half-integer |ν|: cos(νπ) = 0, so J_ν is not needed
@@ -360,10 +366,10 @@ fn bessely_value<T: BesselFloat>(
     let abs_nu = nu.abs();
 
     // Integer shortcut: Y_{-n}(z) = (-1)^n * Y_n(z)
-    if let Some(n) = as_integer(abs_nu) {
+    if is_integer(abs_nu) {
         let mut y = [czero];
         besy::zbesy(z, abs_nu, scaling, &mut y)?;
-        return Ok(y[0] * integer_sign::<T>(n));
+        return Ok(y[0] * integer_sign(abs_nu));
     }
 
     // Half-integer |ν|: cos(νπ) = 0, so Y_ν is not needed (it can overflow,
@@ -372,6 +378,12 @@ fn bessely_value<T: BesselFloat>(
         let mut j_buf = [czero];
         besj::zbesj(z, abs_nu, scaling, &mut j_buf)?;
         return Ok(reflect_y_element(abs_nu, j_buf[0], czero));
+    }
+
+    // Y_{−ν}(0) is infinite here. Checked before J, which would report a
+    // huge |ν| as TotalPrecisionLoss first.
+    if z == czero {
+        return Err(Error::InvalidInput);
     }
 
     // General case: need both J and Y at positive |ν|
@@ -400,10 +412,16 @@ fn besseli_internal<T: BesselFloat>(
     let abs_nu = nu.abs();
 
     // Integer shortcut: I_{-n}(z) = I_n(z)
-    if as_integer(abs_nu).is_some() {
+    if is_integer(abs_nu) {
         let mut y = [czero];
         besi::zbesi(z, abs_nu, scaling, &mut y)?;
         return Ok(y[0]);
+    }
+
+    // I_{−ν}(0) is infinite for non-integer ν. Checked before I, which would
+    // report a huge |ν| as TotalPrecisionLoss first.
+    if z == czero {
+        return Err(Error::InvalidInput);
     }
 
     // General case: need both I and K at positive |ν|
@@ -1423,8 +1441,7 @@ fn apply_integer_sign<T: BesselFloat>(out: &mut [Complex<T>], nu: T) {
     for (j, v) in out.iter_mut().enumerate() {
         let order = nu + T::from_f64(j as f64);
         if order < T::zero() {
-            let int_order = order.abs().to_i64().unwrap_or(0);
-            *v = *v * integer_sign::<T>(int_order);
+            *v = *v * integer_sign(order.abs());
         }
     }
 }
@@ -1449,7 +1466,7 @@ fn besselk_seq_neg<T: BesselFloat>(
     check_nonempty(out)?;
     let nc = neg_count(nu, out.len());
     let f = &mut |start, buf: &mut [Complex<T>]| besk::zbesk(z, start, scaling, buf);
-    let status = if nc == out.len() || as_integer(nu.abs()).is_some() {
+    let status = if nc == out.len() || is_integer(nu.abs()) {
         fill_abs_orders(out, nu, nc, f)?
     } else {
         fill_non_int_crossing(out, nu, nc, f)?
@@ -1472,7 +1489,7 @@ fn hankel_seq_neg<T: BesselFloat>(
     let abs_nu = nu.abs();
     let nc = neg_count(nu, out.len());
     let f = &mut |start, buf: &mut [Complex<T>]| besh::zbesh(z, start, kind, scaling, buf);
-    let status = if nc == out.len() || as_integer(abs_nu).is_some() {
+    let status = if nc == out.len() || is_integer(abs_nu) {
         fill_abs_orders(out, nu, nc, f)?
     } else {
         fill_non_int_crossing(out, nu, nc, f)?
@@ -1499,7 +1516,12 @@ fn besselj_seq_neg<T: BesselFloat>(
     check_nonempty(out)?;
     let n = out.len();
     let nc = neg_count(nu, n);
-    let status = if as_integer(nu.abs()).is_some() {
+    let is_int = is_integer(nu.abs());
+    // J_{−ν}(0) is infinite for non-integer ν; see `besselj_value`
+    if !is_int && z == Complex::new(T::zero(), T::zero()) {
+        return Err(Error::InvalidInput);
+    }
+    let status = if is_int {
         let f = &mut |start, buf: &mut [Complex<T>]| besj::zbesj(z, start, scaling, buf);
         let status = fill_abs_orders(out, nu, nc, f)?;
         apply_integer_sign(out, nu);
@@ -1564,9 +1586,14 @@ fn bessely_seq_neg<T: BesselFloat>(
     check_nonempty(out)?;
     let n = out.len();
     let nc = neg_count(nu, n);
-    let is_int = as_integer(nu.abs()).is_some();
+    let is_int = is_integer(nu.abs());
     // Half-integer |ν|: cos(νπ) = 0, so the negative orders need only J
     let half_int = !is_int && utils::cospi(nu.abs()) == T::zero();
+    // Y(0) is infinite unless every order is a negative half-integer. Checked
+    // before J, which would report a huge |ν| as TotalPrecisionLoss first.
+    if z == Complex::new(T::zero(), T::zero()) && !(half_int && nc == n) {
+        return Err(Error::InvalidInput);
+    }
     // Heap: Y's K values only, or also the Y values of the reflection formula
     let ws_len = if is_int || half_int { n } else { 2 * n };
     let status = with_workspace(ws, ws_len, |ws| {
@@ -1629,8 +1656,13 @@ fn besseli_seq_neg<T: BesselFloat>(
     check_nonempty(out)?;
     let n = out.len();
     let nc = neg_count(nu, n);
+    let is_int = is_integer(nu.abs());
+    // I_{−ν}(0) is infinite for non-integer ν; see `besseli_internal`
+    if !is_int && z == Complex::new(T::zero(), T::zero()) {
+        return Err(Error::InvalidInput);
+    }
     let i_fn = &mut |start, buf: &mut [Complex<T>]| besi::zbesi(z, start, scaling, buf);
-    let status = if as_integer(nu.abs()).is_some() {
+    let status = if is_int {
         fill_abs_orders(out, nu, nc, i_fn)?
     } else {
         // K into `out` in one call, I into the workspace: Amos's K overflow
@@ -2933,6 +2965,85 @@ mod special_value_tests {
                 }
             }
         }
+    }
+
+    type SeqIntoFn<T> = fn(T, Complex<T>, Scaling, &mut [Complex<T>]) -> Result<SeqInfo, Error>;
+
+    /// At z = 0 a pole gives InvalidInput for every |ν|, also beyond the range
+    /// limit, where Amos's J and I report TotalPrecisionLoss before the pole
+    /// (in Y or K) is reached. Finite values (J, I at integer orders, Y at
+    /// negative half-integers) come from Amos's J or I, so they are Ok, or
+    /// TotalPrecisionLoss for |ν| beyond that limit (as ZBESJ for ν ≥ 0).
+    fn check_zero_z_poles<T: BesselFloat>(mags: &[f64]) {
+        let seq_fns: [(&str, SeqIntoFn<T>); 6] = [
+            ("J", besselj_seq_into),
+            ("Y", bessely_seq_into),
+            ("I", besseli_seq_into),
+            ("K", besselk_seq_into),
+            ("H1", hankel1_seq_into),
+            ("H2", hankel2_seq_into),
+        ];
+        let z = Complex::new(T::zero(), T::zero());
+        let half = T::from_f64(0.5);
+        for &m in mags {
+            // The float decides the class: e.g. f32 5e6 + 0.3 rounds to 5e6 + 0.5
+            for off in [0.0, 0.5, 0.3] {
+                let nu = -(T::from_f64(m) + T::from_f64(off));
+                let small = m + off <= 1e5;
+                for n in [1, 3] {
+                    // Classes from the orders ν + j themselves, without the
+                    // crate's integer and half-integer tests
+                    let orders = (0..n).map(|j| nu + T::from_f64(j as f64));
+                    let ji_pole = orders.clone().any(|o| o < T::zero() && o != o.floor());
+                    let y_pole = orders
+                        .clone()
+                        .any(|o| !(o < T::zero() && o - o.floor() == half));
+                    let pole = |name: &str| match name {
+                        "J" | "I" => ji_pole,
+                        "Y" => y_pole,
+                        _ => true,
+                    };
+                    let check = |name: &str, what: &str, r: Result<(), Error>| {
+                        let ok = match r {
+                            Err(Error::InvalidInput) => pole(name),
+                            Ok(()) => !pole(name),
+                            Err(Error::TotalPrecisionLoss) => !pole(name) && !small,
+                            Err(_) => false,
+                        };
+                        assert!(ok, "{name} {what}: nu={nu:?}, n={n}: {r:?}");
+                    };
+                    if n == 1 {
+                        for (name, unscaled, scaled) in fns::<T>() {
+                            check(name, "single", unscaled(nu, z).map(|_| ()));
+                            check(name, "single scaled", scaled(nu, z).map(|_| ()));
+                        }
+                    }
+                    for (name, f) in seq_fns {
+                        for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                            let mut out = [z; 3];
+                            check(name, "seq", f(nu, z, scaling, &mut out[..n]).map(|_| ()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn zero_z_poles_are_invalid_input_f64() {
+        // Range limit ≈ 1.07e9; i64 ends at 2^63 ≈ 9.22e18
+        check_zero_z_poles::<f64>(&[
+            0.5, 1.0, 3.0, 1e5, 1e9, 2e9, 1e10, 1e15, 4.5e15, 1e18, 9.2e18, 9.3e18, 1e19, 1e20,
+            1e300,
+        ]);
+    }
+
+    #[test]
+    fn zero_z_poles_are_invalid_input_f32() {
+        // Range limit 2^22 ≈ 4.19e6; no fractions left from 2^23 ≈ 8.4e6
+        check_zero_z_poles::<f32>(&[
+            0.5, 3.0, 1e5, 4e6, 4194304.0, 5e6, 1.6e7, 1e9, 9.3e18, 1e20, 1e38,
+        ]);
     }
 }
 
@@ -4954,6 +5065,26 @@ mod seq_vec_tests {
                 );
             }
         }
+    }
+
+    /// f32 Y from ν = −4194304.5 with n = 4194307 crosses zero: Y(0) at the
+    /// positive orders is infinite, while the negative orders (from J) are
+    /// beyond f32's range limit 2^22. The pole must win, as in
+    /// `zero_z_poles_are_invalid_input_f32` (~33 MB per buffer).
+    #[test]
+    fn zero_z_y_crossing_beyond_range_is_invalid_input() {
+        let nu = -4_194_304.5_f32;
+        let z = Complex::new(0.0_f32, 0.0);
+        let n = 4_194_307;
+        assert_eq!(
+            bessely_seq(nu, z, n, Scaling::Unscaled).err(),
+            Some(Error::InvalidInput)
+        );
+        let mut out = alloc::vec![z; n];
+        assert_eq!(
+            bessely_seq_into(nu, z, Scaling::Unscaled, &mut out),
+            Err(Error::InvalidInput)
+        );
     }
 
     #[test]
