@@ -43,16 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exp(−2 Re z) underflowed, so ν = −800.5 at z = 400 gave 9.3e-290 instead of
   1.4e-62. SciPy's `ive` and Julia's `besselix` return the same wrong value.
 - The same functions returned `Error::Overflow` for non-integer ν < 0 when
-  |ν| is well above |z|, even though the result is representable. The K term
-  came from Amos's scaled exp(z)·K, which overflows for Re z > 0; for
-  Re z < 0, Amos's scaled-K overflow test fails (as in the Fortran ZBESK).
-  Unscaled K is now used for Re z > 0, and as the fallback for Re z ≤ 0, so
-  ν = −900.5 at z = 400 gives 1570.8 and ν = −900.3 at z = −360 gives
-  6.7e64 − 9.2e64i. SciPy's `ive` returns NaN at both points. Where K_|ν|(z)
-  itself overflows the error remains, although the scaled result may be
-  representable (e.g. ν = −1500.7 at z = 600; the Fortran ZBESK fails there
-  for both KODE values). Unscaled results are unchanged; scaled results for
-  Re z > 0 change within their existing accuracy.
+  |ν| is well above |z|, although the result is representable (e.g.
+  ν = −900.5 at z = 400 now gives 1570.8; SciPy's `ive` returns NaN). The
+  error remains where K_|ν|(z) itself overflows (e.g. ν = −1500.7 at
+  z = 600). Unscaled results are unchanged; scaled results for Re z > 0
+  change within their existing accuracy.
 - Near the underflow limit, where Amos scales by 1/tol, exp(w) was computed
   before the scale was applied instead of after exp(Re w), as in the Fortran.
   A much smaller component (e.g. the imaginary part just off the real axis)

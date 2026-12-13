@@ -9,6 +9,7 @@ keywords = ["bessel", "complex", "special-functions", "mathematics", "no-std"]
 categories = ["mathematics", "science", "no-std"]
 readme = "README.md"
 repository = "https://github.com/elgar328/complex-bessel"
+exclude = [".github/", "doc/"]
 
 [dependencies]
 num-complex = { version = "0.4", default-features = false, features = ["libm"] }
