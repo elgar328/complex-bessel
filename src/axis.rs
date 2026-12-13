@@ -550,7 +550,7 @@ mod tests {
     /// sin and cos of 1.5πm where 1.5·m is not representable and lies next
     /// to an integer or a half-integer: the naive product rounds onto it and
     /// loses the small component. f32 against sinpi/cospi of the exact
-    /// product in f64.
+    /// product in f64; f64 by splitting off the integer part (below).
     #[test]
     fn sincospi_three_halves_keeps_the_rounding() {
         let mut inexact = 0;
@@ -571,11 +571,34 @@ mod tests {
             }
         }
         assert!(inexact > 1000, "only {inexact} inexact products");
-        // Representable products are unchanged
-        for m in [0.3f64, 2.0, 5.5, 1.999999] {
+
+        // f64, m ≥ 2: r = m − n for n = ⌊m⌋ is exact and has at most 51
+        // significant bits, so 1.5·r is exact too; 1.5·n is a multiple of ½,
+        // so sin and cos of 1.5πm are those of 1.5πr turned by (1.5·n mod 2)·π.
+        let mut inexact = 0;
+        for k in 6..3000 {
+            let m = k as f64 / 3.0;
+            let n = m.floor();
+            let t = 1.5 * (m - n);
+            // 1.5·m − 1.5·n is exact, as both are multiples of ulp(1.5·m)
+            if 1.5 * m - 1.5 * n != t {
+                inexact += 1;
+            }
+            let (s, c) = (sinpi(t), cospi(t));
+            let expected = match n as u64 % 4 {
+                0 => (s, c),
+                1 => (-c, s),
+                2 => (-s, -c),
+                _ => (c, -s),
+            };
             let (gs, gc) = sincospi_three_halves(m);
-            assert!((gs - sinpi(1.5 * m)).abs() <= 2.0 * f64::EPSILON, "m={m}");
-            assert!((gc - cospi(1.5 * m)).abs() <= 2.0 * f64::EPSILON, "m={m}");
+            for (got, want) in [(gs, expected.0), (gc, expected.1)] {
+                assert!(
+                    (got - want).abs() <= 4.0 * f64::EPSILON * want.abs(),
+                    "m={m}: {got:e}, expected {want:e}"
+                );
+            }
         }
+        assert!(inexact > 1000, "only {inexact} inexact products");
     }
 }

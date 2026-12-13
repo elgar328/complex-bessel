@@ -2893,6 +2893,34 @@ mod special_value_tests {
         check_scaled_continuation::<f32>(&[1e2, 1e3, 1e4, 1e6, 4e6], 2e-6);
     }
 
+    /// Y_{−ν} = sin(νπ)·J_ν + cos(νπ)·Y_ν next to a half-integer ν: the small
+    /// cos(νπ) multiplies the large Y_ν, so it needs full relative accuracy.
+    /// Checked by the recurrence Y_{μ−1} + Y_{μ+1} = (2μ/z)·Y_μ on single
+    /// values at orders μ = −(k + ½) + d, exact in f64 with their neighbours,
+    /// on and off the real axis.
+    #[test]
+    fn bessely_negative_order_near_half_integer() {
+        // Observed up to 2.5e-15; a plain cos(νπ) gives up to 1.2e-3
+        for k in [1.0, 2.0, 7.0, 20.0] {
+            for d in [2f64.powi(-30), -(2f64.powi(-40)), 2f64.powi(-20)] {
+                let mu = -(k + 0.5) + d;
+                for z in [
+                    Complex::new(1e-5, 0.0),
+                    Complex::new(0.7, 0.0),
+                    Complex::new(0.5, 0.5),
+                    Complex::new(-3.0, 0.5),
+                    Complex::new(0.0, 2.0),
+                ] {
+                    let y = |nu: f64| bessely(nu, z).unwrap();
+                    let (lo, mid, hi) = (y(mu - 1.0), y(mu), y(mu + 1.0));
+                    let rhs = mid * (2.0 * mu) / z;
+                    let err = (lo + hi - rhs).norm() / lo.norm().max(hi.norm()).max(rhs.norm());
+                    assert!(err < 1e-13, "mu={mu}, z={z}: rel {err:e}");
+                }
+            }
+        }
+    }
+
     /// f32 version of `uniform_expansion_beyond_airy_range_f64`. Amos's
     /// single-precision algorithm keeps few correct digits at this |z| (as
     /// just below this range), so only the magnitudes are checked:
@@ -3675,9 +3703,10 @@ mod axis_tests {
                 let (a, b) = if k == 0 { (ar, br) } else { (ai, bi) };
                 let want = a * jm + b * ym;
                 let unit = T::epsilon().to_f64().unwrap() * (a.abs() + b.abs()) * jm.hypot(ym);
-                // Element j of a sequence from ν − j crossing ν = 0, with the
-                // largest j ≤ 20 whose order is exactly ν (ν < 0 crosses with
-                // j = 0; the order of a negative element is |ν0| − j)
+                // Element j of a sequence from ν0 = ν − j, with the largest
+                // j ≤ 20 whose order is exactly ν, so that the sequence crosses
+                // ν = 0 where it can (for ν < 0 it does even with j = 0). The
+                // order of a negative element is computed as |ν0| − j.
                 let exact = |j: usize| {
                     let (jt, nu0) = (T::from_f64(j as f64), tnu - T::from_f64(j as f64));
                     if nu < 0.0 {
