@@ -2901,7 +2901,9 @@ mod special_value_tests {
     #[test]
     fn bessely_negative_order_near_half_integer() {
         // Observed up to 2.5e-15; a plain cos(νπ) gives up to 1.2e-3
-        for k in [1.0, 2.0, 7.0, 20.0] {
+        // k = 0: μ + 1 is positive, so the recurrence links the reflection to
+        // Y of positive order
+        for k in [0.0, 1.0, 2.0, 7.0, 20.0] {
             for d in [2f64.powi(-30), -(2f64.powi(-40)), 2f64.powi(-20)] {
                 let mu = -(k + 0.5) + d;
                 for z in [

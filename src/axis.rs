@@ -575,9 +575,12 @@ mod tests {
         // f64, m ≥ 2: r = m − n for n = ⌊m⌋ is exact and has at most 51
         // significant bits, so 1.5·r is exact too; 1.5·n is a multiple of ½,
         // so sin and cos of 1.5πm are those of 1.5πr turned by (1.5·n mod 2)·π.
+        // m ≈ k/3 puts 1.5·m next to multiples of ½, m ≈ k/7 in between.
         let mut inexact = 0;
-        for k in 6..3000 {
-            let m = k as f64 / 3.0;
+        for m in (6..3000)
+            .map(|k| k as f64 / 3.0)
+            .chain((14..3000).map(|k| k as f64 / 7.0))
+        {
             let n = m.floor();
             let t = 1.5 * (m - n);
             // 1.5·m − 1.5·n is exact, as both are multiples of ulp(1.5·m)
@@ -600,5 +603,13 @@ mod tests {
             }
         }
         assert!(inexact > 1000, "only {inexact} inexact products");
+        // Exact products: the plain values
+        for m in [0.0f64, 0.25, 0.5, 1.0, 1.75] {
+            assert_eq!(
+                sincospi_three_halves(m),
+                (sinpi(1.5 * m), cospi(1.5 * m)),
+                "m={m}"
+            );
+        }
     }
 }
