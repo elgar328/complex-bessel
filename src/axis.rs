@@ -548,26 +548,29 @@ mod tests {
     use super::*;
 
     /// sin and cos of 1.5πm where 1.5·m is not representable and lies next
-    /// to an integer: the naive product rounds onto the integer (sin = 0).
+    /// to an integer or a half-integer: the naive product rounds onto it and
+    /// loses the small component. f32 against sinpi/cospi of the exact
+    /// product in f64.
     #[test]
     fn sincospi_three_halves_keeps_the_rounding() {
-        // (m, sin(1.5πm), cos(1.5πm)) from mpmath with the exact product
-        let cases = [
-            (2.6666666666666665f64, -6.975736996017264e-16, 1.0),
-            (3.3333333333333335, -6.975736996017264e-16, -1.0),
-            (67.33333333333333, 2.2322358387255244e-14, -1.0),
-        ];
-        for (m, s, c) in cases {
+        let mut inexact = 0;
+        for k in 1..3000 {
+            // 1.5·m ≈ k/2
+            let m = k as f32 / 3.0;
+            let p = 1.5 * f64::from(m);
+            if f64::from(1.5 * m) != p {
+                inexact += 1;
+            }
             let (gs, gc) = sincospi_three_halves(m);
-            assert!(
-                ((gs - s) / s).abs() < 1e-12,
-                "sin(1.5π·{m}) = {gs:e}, expected {s:e}"
-            );
-            assert!(
-                (gc - c).abs() < 1e-15,
-                "cos(1.5π·{m}) = {gc:e}, expected {c:e}"
-            );
+            for (got, expected) in [(gs, sinpi(p)), (gc, cospi(p))] {
+                let err = (f64::from(got) - expected).abs();
+                assert!(
+                    err <= 4.0 * f64::from(f32::EPSILON) * expected.abs(),
+                    "m={m}: {got:e}, expected {expected:e}"
+                );
+            }
         }
+        assert!(inexact > 1000, "only {inexact} inexact products");
         // Representable products are unchanged
         for m in [0.3f64, 2.0, 5.5, 1.999999] {
             let (gs, gc) = sincospi_three_halves(m);

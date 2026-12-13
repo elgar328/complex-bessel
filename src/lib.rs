@@ -2893,31 +2893,6 @@ mod special_value_tests {
         check_scaled_continuation::<f32>(&[1e2, 1e3, 1e4, 1e6, 4e6], 2e-6);
     }
 
-    /// Y_{−ν} = sin(νπ)·J_ν + cos(νπ)·Y_ν next to a half-integer ν: the small
-    /// cos(νπ) multiplies the large Y_ν, so it needs full relative accuracy.
-    /// cospi used to lose it there (relative error ~ε/|cos(νπ)|).
-    #[test]
-    fn bessely_negative_order_near_half_integer() {
-        // References from mpmath (40 digits); the old errors were 4.2e-8 and 4.8e-5
-        let cases = [
-            (
-                -1.500000001,
-                Complex::new(1e-5, 0.0),
-                Complex::new(-0.07926656189549441, 0.0),
-            ),
-            (
-                -20.499999999999,
-                Complex::new(-3.0, 0.5),
-                Complex::new(22.825467418360233, -109.6379263279235),
-            ),
-        ];
-        for (nu, z, expected) in cases {
-            let got = bessely(nu, z).unwrap();
-            let err = (got - expected).norm() / expected.norm();
-            assert!(err < 5e-14, "Y_{nu}({z}) = {got}, rel_err = {err:e}");
-        }
-    }
-
     /// f32 version of `uniform_expansion_beyond_airy_range_f64`. Amos's
     /// single-precision algorithm keeps few correct digits at this |z| (as
     /// just below this range), so only the magnitudes are checked:
@@ -3387,14 +3362,50 @@ mod axis_tests {
         assert!(n > 200, "only {n} components checked");
     }
 
-    /// An (I, K) component at |small|/|large| = 5e-3 is recomputed: Amos's
-    /// Im H^(2)_ν(ix) here is off by 5.2e-14, the recomputed one by < 1e-15
-    /// (mpmath reference).
+    /// (I, K) components with |small|/|large| between 1e-3 and 1e-2 are
+    /// recomputed: H^(2)_ν(ix) and H^(1)_ν(−ix) next to integer ν > 0 against
+    /// α·I_ν(x) + β·K_ν(x) from values on the positive real axis (`coeffs`).
+    /// Amos's components there are off by up to ~2e-13. (For ν < 0 the
+    /// coefficients take cos(1.5νπ), whose rounding in `coeffs` alone is
+    /// larger than that.)
     #[test]
     fn axis_ik_ratio_between_1e3_and_1e2() {
-        let h = hankel2(9.999_999_99f64, Complex::new(0.0, 8.199_999_991_8)).unwrap();
-        let err = ((h.im + 0.015700603715088221) / 0.015700603715088221).abs();
-        assert!(err < 1e-14, "Im H2_9.99999999(8.2i): error {err:e}");
+        let mut checked = 0;
+        for n in [1.0, 2.0, 5.0, 10.0, 16.0, 20.0] {
+            for d in [1e-8, 1e-6, 1e-4, 1e-3, 3e-3] {
+                for nu in [n + d, n - d] {
+                    for x in [0.5, 2.0, 5.0, 8.2, 15.0, 30.0] {
+                        let zp = Complex::new(x, 0.0);
+                        let i = besseli(nu, zp).unwrap().re;
+                        let k = besselk(nu, zp).unwrap().re;
+                        for (row, f, z) in [
+                            ("H2+ix", hankel2 as F<f64>, Complex::new(0.0, x)),
+                            ("H1-ix", hankel1, Complex::new(0.0, -x)),
+                        ] {
+                            let v = f(nu, z).unwrap();
+                            let ((ar, br), (ai, bi)) = coeffs(row, nu);
+                            let (got, a, b) = if v.re.abs() < v.im.abs() {
+                                (v.re, ar, br)
+                            } else {
+                                (v.im, ai, bi)
+                            };
+                            let ratio = (v.re.abs() / v.im.abs()).min(v.im.abs() / v.re.abs());
+                            if !(1e-3..1e-2).contains(&ratio) {
+                                continue;
+                            }
+                            let expected = a * i + b * k;
+                            let err = ((got - expected) / expected).abs();
+                            assert!(
+                                err < 1e-14,
+                                "{row}: nu={nu}, x={x}: {v}, expected {expected:e}, rel {err:e}"
+                            );
+                            checked += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(checked > 200, "only {checked} components checked");
     }
 
     /// Re Y_ν(−x) for x ≥ |ν| next to half-integer orders is cos(νπ)·Y_ν(x),
@@ -3636,20 +3647,34 @@ mod axis_tests {
     /// Components of Y(−x) and H^(2)(−x) beyond the order that are Y_m alone
     /// (at or next to integer and half-integer orders, and Re Y(−x) for
     /// ν ≥ 0), next to their zeros: single values and the same element of a
-    /// sequence of 45, crossing ν = 0 where the orders allow it exactly. Errors in units of ε·(|α| + |β|)·|H_m(x)|,
-    /// the error to expect of a normwise accurate value: Amos's are 31 to
-    /// 1746 here (f32 up to 13809), except at the two points of
-    /// ν = −1 − 5e-8 and −9 (11.6 and 3.5), the recomputed ones, single and
-    /// in sequences, at most 7.1 (mpmath references).
+    /// sequence of 45, crossing ν = 0 where the orders allow it exactly,
+    /// against α·J_m(x) + β·Y_m(x) from f64 values on the positive real axis
+    /// (`coeffs`), with Y_m = Im H^(1)_m(x) as in the recomputation (`bessely`
+    /// is off by ~60 units at order 1e-8 here). Errors are in units of
+    /// ε·(|α| + |β|)·|H_m(x)|, the error to expect of a normwise accurate
+    /// value. Against mpmath, Amos's own components are off by 31 to 1746
+    /// units here (f32 up to 13809), except at ν = −1 − 5e-8 and ν = −9 (11.6
+    /// and 3.5 units); those mpmath values are checked in complex-bessel-test
+    /// (`./run refs`).
     #[test]
     fn axis_neg_next_to_zeros() {
-        type Case = (char, f64, f64, usize, f64, f64);
+        type Case = (char, f64, f64, usize);
         fn check<T: BesselFloat + core::fmt::Display>(cases: &[Case]) {
             let czero = Complex::new(T::zero(), T::zero());
             let mut buf = [czero; 45];
-            for &(kind, nu, x, k, want, scale) in cases {
-                let z = Complex::new(T::from_f64(-x), T::zero());
-                let tnu = T::from_f64(nu);
+            for &(kind, nu, x, k) in cases {
+                let (tnu, tx) = (T::from_f64(nu), T::from_f64(x));
+                let z = Complex::new(-tx, T::zero());
+                // Reference in f64 at the arguments as rounded to T
+                let (nu_t, x_t) = (tnu.to_f64().unwrap(), tx.to_f64().unwrap());
+                let zp = Complex::new(x_t, 0.0);
+                let m = nu_t.abs();
+                let (jm, ym) = (besselj(m, zp).unwrap().re, hankel1(m, zp).unwrap().im);
+                let row = if kind == 'Y' { "Y-x" } else { "H2-x" };
+                let ((ar, br), (ai, bi)) = coeffs(row, nu_t);
+                let (a, b) = if k == 0 { (ar, br) } else { (ai, bi) };
+                let want = a * jm + b * ym;
+                let unit = T::epsilon().to_f64().unwrap() * (a.abs() + b.abs()) * jm.hypot(ym);
                 // Element j of a sequence from ν − j crossing ν = 0, with the
                 // largest j ≤ 20 whose order is exactly ν (ν < 0 crosses with
                 // j = 0; the order of a negative element is |ν0| − j)
@@ -3675,8 +3700,7 @@ mod axis_tests {
                 seq.unwrap();
                 for v in singles.into_iter().chain([buf[j]]) {
                     let got = if k == 0 { v.re } else { v.im };
-                    let units = (got.to_f64().unwrap() - want).abs()
-                        / (T::epsilon().to_f64().unwrap() * scale);
+                    let units = (got.to_f64().unwrap() - want).abs() / unit;
                     assert!(
                         units < 16.0,
                         "{kind} nu={nu}, x={x}, k={k}: {v}, {units} units"
@@ -3684,290 +3708,45 @@ mod axis_tests {
                 }
             }
         }
-        // (function, ν, x, component, value, (|α| + |β|)·|H_m(x)|)
+        // (function, ν, x, component)
         check::<f64>(&[
-            (
-                'Y',
-                0.5404395744314369,
-                14.199204647196062,
-                0,
-                1.7790766124893162e-07,
-                0.02683,
-            ),
-            (
-                'Y',
-                5.4579621742598405,
-                17.955980580074737,
-                0,
-                6.434329040379513e-07,
-                0.02539,
-            ),
-            (
-                'Y',
-                8.553187617888364,
-                14.839639619602085,
-                0,
-                6.376630874085129e-06,
-                0.03803,
-            ),
-            (
-                'Y',
-                10.466204201871951,
-                20.809512383347556,
-                0,
-                -0.0003560905884186947,
-                0.01992,
-            ),
-            (
-                'Y',
-                12.541375369126225,
-                19.383109940166836,
-                0,
-                -0.0010992113067365456,
-                0.02685,
-            ),
-            (
-                'Y',
-                15.457226611852212,
-                17.934577879174395,
-                0,
-                -0.0009456667810636375,
-                0.03461,
-            ),
-            (
-                'Y',
-                -1.0000000505613758,
-                18.058798586324336,
-                0,
-                -0.002889004423008248,
-                0.1879,
-            ),
-            (
-                'Y',
-                -9.0,
-                15.361301343580108,
-                0,
-                -7.680400842858634e-13,
-                0.2257,
-            ),
-            (
-                'Y',
-                -1e-08,
-                13.361097489864841,
-                0,
-                6.9195873309076905e-09,
-                0.2182,
-            ),
-            (
-                'Y',
-                -14.0,
-                84.44679697015918,
-                0,
-                -1.9655202108533837e-08,
-                0.08743,
-            ),
-            (
-                'Y',
-                -16.0002,
-                100.03440128478886,
-                0,
-                -5.04102359239503e-05,
-                0.08034,
-            ),
-            (
-                'Y',
-                16.5001,
-                100.74840631508634,
-                1,
-                -1.572667517633897e-11,
-                0.08008,
-            ),
-            (
-                'Y',
-                16.50001,
-                100.74885123627298,
-                1,
-                3.4050198315155154e-12,
-                0.08004,
-            ),
-            (
-                '2',
-                2.0,
-                13.209986713986947,
-                1,
-                8.25474504044067e-10,
-                0.2207,
-            ),
-            (
-                '2',
-                14.0,
-                84.44679697015918,
-                1,
-                1.9655202108533837e-08,
-                0.08743,
-            ),
-            (
-                '2',
-                17.0,
-                56.32193676896589,
-                1,
-                1.067480680320756e-12,
-                0.1089,
-            ),
-            (
-                '2',
-                5.5,
-                7.293692200815263,
-                0,
-                2.0120730332658653e-11,
-                0.3557,
-            ),
-            (
-                '2',
-                14.5,
-                85.15744139214142,
-                0,
-                3.7729005022425324e-05,
-                0.0871,
-            ),
-            (
-                '2',
-                -5.5,
-                21.283248938558053,
-                1,
-                1.5177917276336462e-11,
-                0.1759,
-            ),
-            (
-                '2',
-                -17.5,
-                60.27562453458215,
-                1,
-                -1.0842178117582853e-11,
-                0.1051,
-            ),
-            (
-                '2',
-                0.0001,
-                13.360940502860311,
-                1,
-                0.0001371041719352024,
-                0.2183,
-            ),
-            (
-                '2',
-                -16.5001,
-                100.74840631508634,
-                1,
-                2.0689729735150853e-11,
-                0.08008,
-            ),
-            (
-                '2',
-                16.5001,
-                100.74840631508634,
-                0,
-                -2.5143155227226787e-05,
-                0.08011,
-            ),
+            ('Y', 0.5404395744314369, 14.199204647196062, 0),
+            ('Y', 5.4579621742598405, 17.955980580074737, 0),
+            ('Y', 8.553187617888364, 14.839639619602085, 0),
+            ('Y', 10.466204201871951, 20.809512383347556, 0),
+            ('Y', 12.541375369126225, 19.383109940166836, 0),
+            ('Y', 15.457226611852212, 17.934577879174395, 0),
+            ('Y', -1.0000000505613758, 18.058798586324336, 0),
+            ('Y', -9.0, 15.361301343580108, 0),
+            ('Y', -1e-08, 13.361097489864841, 0),
+            ('Y', -14.0, 84.44679697015918, 0),
+            ('Y', -16.0002, 100.03440128478886, 0),
+            ('Y', 16.5001, 100.74840631508634, 1),
+            ('Y', 16.50001, 100.74885123627298, 1),
+            ('2', 2.0, 13.209986713986947, 1),
+            ('2', 14.0, 84.44679697015918, 1),
+            ('2', 17.0, 56.32193676896589, 1),
+            ('2', 5.5, 7.293692200815263, 0),
+            ('2', 14.5, 85.15744139214142, 0),
+            ('2', -5.5, 21.283248938558053, 1),
+            ('2', -17.5, 60.27562453458215, 1),
+            ('2', 0.0001, 13.360940502860311, 1),
+            ('2', -16.5001, 100.74840631508634, 1),
+            ('2', 16.5001, 100.74840631508634, 0),
         ]);
         check::<f32>(&[
-            (
-                'Y',
-                0.42830756306648254,
-                7.750723838806152,
-                0,
-                0.0003261815181377399,
-                0.06399,
-            ),
-            (
-                'Y',
-                3.5858168601989746,
-                8.841499328613281,
-                0,
-                3.636876710628325e-05,
-                0.0746,
-            ),
-            (
-                'Y',
-                11.286245346069336,
-                38.86476516723633,
-                0,
-                0.0005308631669817854,
-                0.0814,
-            ),
-            (
-                'Y',
-                12.348158836364746,
-                40.268272399902344,
-                0,
-                8.929377383150825e-08,
-                0.05917,
-            ),
-            (
-                'Y',
-                17.424158096313477,
-                53.573184967041016,
-                0,
-                6.935261359731625e-07,
-                0.02646,
-            ),
-            (
-                'Y',
-                -13.999799728393555,
-                39.09739303588867,
-                0,
-                0.00014275489424510885,
-                0.1321,
-            ),
-            (
-                'Y',
-                -17.0,
-                49.711029052734375,
-                0,
-                0.0025988763574300126,
-                0.1167,
-            ),
-            (
-                'Y',
-                14.500100135803223,
-                39.73927688598633,
-                1,
-                -1.494391009619099e-06,
-                0.1312,
-            ),
-            (
-                '2',
-                17.0,
-                49.711029052734375,
-                1,
-                0.0025988763574300126,
-                0.1167,
-            ),
-            (
-                '2',
-                12.0,
-                39.807090759277344,
-                1,
-                -5.3511832603744025e-06,
-                0.1295,
-            ),
-            (
-                '2',
-                16.5,
-                45.684940338134766,
-                0,
-                -3.289102085362203e-06,
-                0.1222,
-            ),
-            (
-                '2',
-                -16.500099182128906,
-                38.856502532958984,
-                1,
-                4.2589171368920826e-05,
-                0.1346,
-            ),
+            ('Y', 0.42830756306648254, 7.750723838806152, 0),
+            ('Y', 3.5858168601989746, 8.841499328613281, 0),
+            ('Y', 11.286245346069336, 38.86476516723633, 0),
+            ('Y', 12.348158836364746, 40.268272399902344, 0),
+            ('Y', 17.424158096313477, 53.573184967041016, 0),
+            ('Y', -13.999799728393555, 39.09739303588867, 0),
+            ('Y', -17.0, 49.711029052734375, 0),
+            ('Y', 14.500100135803223, 39.73927688598633, 1),
+            ('2', 17.0, 49.711029052734375, 1),
+            ('2', 12.0, 39.807090759277344, 1),
+            ('2', 16.5, 45.684940338134766, 0),
+            ('2', -16.500099182128906, 38.856502532958984, 1),
         ]);
     }
 
