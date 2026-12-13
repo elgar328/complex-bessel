@@ -91,71 +91,47 @@ pub(crate) fn zunk1<T: BesselFloat>(
             result.zeta1 - result.zeta2
         };
 
-        let mut rs1 = s1_exp.re;
-
         // -- Overflow/underflow test (Fortran lines 5814-5864) --
-        if rs1.abs() > elim {
-            // label 60: underflow or overflow
-            if rs1 > zero {
-                return -1; // label 300: overflow
-            }
-            if z.re < zero {
-                return -1; // label 300
-            }
-            // Underflow
-            kdflg = 1;
-            y[i] = czero;
-            nz += 1;
-            if i > 0 && y[i - 1] != czero {
-                y[i - 1] = czero;
-                nz += 1;
-            }
-            continue;
-        }
-
-        if kdflg == 1 {
-            kflag = 2;
-        }
-        if rs1.abs() >= alim {
-            // Refine test (Fortran lines 5820-5825)
-            let aphi = zabs(result.phi);
-            rs1 = rs1 + aphi.ln();
+        // Every exit to label 60 yields None.
+        let mut rs1 = s1_exp.re;
+        let on_scale = 'member: {
             if rs1.abs() > elim {
-                // label 60
-                if rs1 > zero {
-                    return -1;
-                }
-                if z.re < zero {
-                    return -1;
-                }
-                kdflg = 1;
-                y[i] = czero;
-                nz += 1;
-                if i > 0 && y[i - 1] != czero {
-                    y[i - 1] = czero;
-                    nz += 1;
-                }
-                continue;
+                break 'member None;
             }
             if kdflg == 1 {
-                kflag = 1;
+                kflag = 2;
             }
-            if rs1 >= zero && kdflg == 1 {
-                kflag = 3;
+            if rs1.abs() >= alim {
+                // Refine test (Fortran lines 5820-5825)
+                let aphi = zabs(result.phi);
+                rs1 = rs1 + aphi.ln();
+                if rs1.abs() > elim {
+                    break 'member None;
+                }
+                if kdflg == 1 {
+                    kflag = 1;
+                }
+                if rs1 >= zero && kdflg == 1 {
+                    kflag = 3;
+                }
             }
-        }
 
-        // -- Scale and store (Fortran lines 5831-5848) --
-        let s2_raw = result.phi * result.sum;
-        let s1_scaled = exp_scaled(s1_exp, cssr[kflag - 1]);
-        let s2 = s2_raw * s1_scaled;
-
-        if kflag == 1 && zuchk(s2, bry[0], tol) {
-            // label 60: underflow
-            if rs1 > zero {
-                return -1;
+            // -- Scale and store (Fortran lines 5831-5848) --
+            let s2_raw = result.phi * result.sum;
+            let s1_scaled = exp_scaled(s1_exp, cssr[kflag - 1]);
+            let s2 = s2_raw * s1_scaled;
+            if kflag == 1 && zuchk(s2, bry[0], tol) {
+                break 'member None;
             }
-            if z.re < zero {
+            Some(s2)
+        };
+
+        let Some(s2) = on_scale else {
+            // Label 60: overflow (label 300) if RS1 > 0, and for Re z < 0,
+            // where the I function to be added would overflow; otherwise
+            // this member underflows, and so does the one before it if it
+            // was not already zero (Fortran lines 5849-5864)
+            if rs1 > zero || z.re < zero {
                 return -1;
             }
             kdflg = 1;
@@ -166,7 +142,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
                 nz += 1;
             }
             continue;
-        }
+        };
 
         // label 50
         cy[kdflg - 1] = s2;
@@ -211,38 +187,34 @@ pub(crate) fn zunk1<T: BesselFloat>(
             result_last.zeta1 - result_last.zeta2
         };
 
+        // Every exit to label 95 yields true.
         let mut rs1 = s1_last.re;
-        if rs1.abs() > elim {
-            // label 95. Fortran line 5911 tests DABS(RS1).GT.0, which is always
-            // true here and makes the underflow branch below dead code; we test
-            // the sign as ZUNK2 (line 6396) does. Unreachable in practice: the
-            // loop above exits only after two consecutive lower orders are on
-            // scale, and |K| grows with order, so the last member cannot underflow.
-            if rs1 > zero {
-                return -1;
+        let off_scale = 'last: {
+            if rs1.abs() > elim {
+                break 'last true;
             }
-            if z.re < zero {
+            if rs1.abs() >= alim {
+                let aphi = zabs(result_last.phi);
+                rs1 = rs1 + aphi.ln();
+                if rs1.abs() >= elim {
+                    break 'last true;
+                }
+            }
+            false
+        };
+        if off_scale {
+            // Label 95. Fortran line 5911 tests DABS(RS1).GT.0, which is
+            // always true here and makes the underflow branch below dead
+            // code; we test the sign as ZUNK2 (line 6396) does. Unreachable
+            // in practice: the loop above exits only after two consecutive
+            // lower orders are on scale, and |K| grows with order, so the
+            // last member cannot underflow.
+            if rs1 > zero || z.re < zero {
                 return -1;
             }
             nz = n as i32;
             y.fill(czero);
             return nz;
-        }
-        if rs1.abs() >= alim {
-            let aphi = zabs(result_last.phi);
-            rs1 = rs1 + aphi.ln();
-            if rs1.abs() >= elim {
-                // label 95
-                if rs1 > zero {
-                    return -1;
-                }
-                if z.re < zero {
-                    return -1;
-                }
-                nz = n as i32;
-                y.fill(czero);
-                return nz;
-            }
         }
 
         // label 100: forward recurrence (Fortran lines 5925-5961)
@@ -352,86 +324,52 @@ pub(crate) fn zunk1<T: BesselFloat>(
             zet2d - zet1d
         };
 
-        let mut rs1 = s1_exp.re;
-
         // -- Overflow/underflow test (Fortran lines 6035-6096) --
-        if rs1.abs() > elim {
-            // label 260
-            if rs1 > zero {
-                return -1; // label 300
-            }
-            // Underflow: S2 = 0 (goto 230)
-            cy[kdflg - 1] = czero;
-
-            // Add I and K functions (Fortran lines 6074-6081)
-            let mut s1_k = y[kk - 1]; // Y(KK), 1-based
-            let mut s2_k = czero;
-            if kode == Scaling::Exponential {
-                let s1s2_result = zs1s2(zr, s1_k, s2_k, asc, alim, iuf);
-                s1_k = s1s2_result.s1;
-                s2_k = s1s2_result.s2;
-                nz += s1s2_result.nz;
-                iuf = s1s2_result.iuf;
-            }
-            y[kk - 1] = mul_add(cspn, s1_k, s2_k);
-            kk -= 1;
-            cspn = -cspn;
-            // C2 = S2 = 0, so KDFLG = 1 (no GO TO 255)
-            kdflg = 1;
-            continue;
-        }
-
-        if kdflg == 1 {
-            iflag = 2;
-        }
-        if rs1.abs() >= alim {
-            // Refine (Fortran lines 6042-6047)
-            let aphi = zabs(phid);
-            rs1 = rs1 + aphi.ln();
+        // Every exit to label 260 yields None; label 260 sets S2 = 0 and
+        // goes on at label 230, as the ZUCHK underflow does.
+        let mut rs1 = s1_exp.re;
+        let on_scale = 'member: {
             if rs1.abs() > elim {
-                // label 260
-                if rs1 > zero {
-                    return -1;
-                }
-                // S2 = 0 path
-                cy[kdflg - 1] = czero;
-
-                let mut s1_k = y[kk - 1];
-                let mut s2_k = czero;
-                if kode == Scaling::Exponential {
-                    let s1s2_result = zs1s2(zr, s1_k, s2_k, asc, alim, iuf);
-                    s1_k = s1s2_result.s1;
-                    s2_k = s1s2_result.s2;
-                    nz += s1s2_result.nz;
-                    iuf = s1s2_result.iuf;
-                }
-                y[kk - 1] = mul_add(cspn, s1_k, s2_k);
-                kk -= 1;
-                cspn = -cspn;
-                // C2 = S2 = 0, so KDFLG = 1 (no GO TO 255)
-                kdflg = 1;
-                continue;
+                break 'member None;
             }
             if kdflg == 1 {
-                iflag = 1;
+                iflag = 2;
             }
-            if rs1 >= zero && kdflg == 1 {
-                iflag = 3;
+            if rs1.abs() >= alim {
+                // Refine (Fortran lines 6042-6047)
+                let aphi = zabs(phid);
+                rs1 = rs1 + aphi.ln();
+                if rs1.abs() > elim {
+                    break 'member None;
+                }
+                if kdflg == 1 {
+                    iflag = 1;
+                }
+                if rs1 >= zero && kdflg == 1 {
+                    iflag = 3;
+                }
             }
-        }
 
-        // -- Compute I function contribution (Fortran lines 6048-6070) --
-        // S2 = -CSGNI * Im(PHI*SUM) + i * CSGNI * Re(PHI*SUM)
-        let ps = phid * sumd;
-        let mut s2_i = Complex::new(zero, csgni) * ps;
+            // -- Compute I function contribution (Fortran lines 6048-6070) --
+            // S2 = -CSGNI * Im(PHI*SUM) + i * CSGNI * Re(PHI*SUM)
+            let ps = phid * sumd;
+            let mut s2_i = Complex::new(zero, csgni) * ps;
 
-        let s1_sc = exp_scaled(s1_exp, cssr[iflag - 1]);
-        s2_i = s2_i * s1_sc;
+            let s1_sc = exp_scaled(s1_exp, cssr[iflag - 1]);
+            s2_i = s2_i * s1_sc;
 
-        if iflag == 1 && zuchk(s2_i, bry[0], tol) {
-            // NW != 0: set S2 to zero (Fortran lines 6062-6063)
-            s2_i = czero;
-        }
+            if iflag == 1 && zuchk(s2_i, bry[0], tol) {
+                // NW != 0: set S2 to zero (Fortran lines 6062-6063)
+                s2_i = czero;
+            }
+            Some(s2_i)
+        };
+        let s2_i = match on_scale {
+            Some(s2_i) => s2_i,
+            // label 260: overflow (label 300) if RS1 > 0, otherwise S2 = 0
+            None if rs1 > zero => return -1,
+            None => czero,
+        };
 
         // label 230
         cy[kdflg - 1] = s2_i;
