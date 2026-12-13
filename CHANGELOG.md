@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** the `_seq` functions take `scaling` before `n`, as in
+  `besselj_seq(nu, z, scaling, n)`, matching
+  `besselj_seq_into(nu, z, scaling, out)` and Amos's order of KODE before N.
+  Calls with the old order do not compile (`n` is a `usize`, `scaling` a
+  `Scaling`).
 - `BesselFloat` is sealed: it is implemented for `f32` and `f64` only and
   can no longer be implemented outside the crate. Generic code bounded by
   `BesselFloat` keeps all `num_traits::Float` methods.

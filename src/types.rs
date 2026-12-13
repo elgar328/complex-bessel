@@ -286,7 +286,7 @@ pub struct NonExhaustiveDoctests;
 /// use complex_bessel::{BesselResult, Scaling, besselk_seq};
 /// use num_complex::Complex;
 /// let BesselResult { values, .. } =
-///     besselk_seq(0.0, Complex::new(1.0_f64, 0.5), 3, Scaling::Unscaled).unwrap();
+///     besselk_seq(0.0, Complex::new(1.0_f64, 0.5), Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(values.len(), 3);
 /// ```
 #[cfg(all(doctest, feature = "std"))]

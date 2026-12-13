@@ -32,12 +32,12 @@
 //!
 //! | Function | Description | Scaled variant returns |
 //! |----------|-------------|------------------------|
-//! | [`besselj`]`(ν, z)`<br>[`besselj_scaled`]`(ν, z)`<br>[`besselj_seq`]`(ν, z, n, scaling)`<br>[`besselj_seq_into`]`(ν, z, scaling, out)` | J<sub>ν</sub>(z), Bessel first kind | exp(−\|Im(z)\|) · J<sub>ν</sub>(z) |
-//! | [`bessely`]`(ν, z)`<br>[`bessely_scaled`]`(ν, z)`<br>[`bessely_seq`]`(ν, z, n, scaling)`<br>[`bessely_seq_into`]`(ν, z, scaling, out)` | Y<sub>ν</sub>(z), Bessel second kind | exp(−\|Im(z)\|) · Y<sub>ν</sub>(z) |
-//! | [`besseli`]`(ν, z)`<br>[`besseli_scaled`]`(ν, z)`<br>[`besseli_seq`]`(ν, z, n, scaling)`<br>[`besseli_seq_into`]`(ν, z, scaling, out)` | I<sub>ν</sub>(z), modified first kind | exp(−\|Re(z)\|) · I<sub>ν</sub>(z) |
-//! | [`besselk`]`(ν, z)`<br>[`besselk_scaled`]`(ν, z)`<br>[`besselk_seq`]`(ν, z, n, scaling)`<br>[`besselk_seq_into`]`(ν, z, scaling, out)` | K<sub>ν</sub>(z), modified second kind | exp(z) · K<sub>ν</sub>(z) |
-//! | [`hankel1`]`(ν, z)`<br>[`hankel1_scaled`]`(ν, z)`<br>[`hankel1_seq`]`(ν, z, n, scaling)`<br>[`hankel1_seq_into`]`(ν, z, scaling, out)` | H<sub>ν</sub><sup>(1)</sup>(z), Hankel first kind | exp(−iz) · H<sub>ν</sub><sup>(1)</sup>(z) |
-//! | [`hankel2`]`(ν, z)`<br>[`hankel2_scaled`]`(ν, z)`<br>[`hankel2_seq`]`(ν, z, n, scaling)`<br>[`hankel2_seq_into`]`(ν, z, scaling, out)` | H<sub>ν</sub><sup>(2)</sup>(z), Hankel second kind | exp(iz) · H<sub>ν</sub><sup>(2)</sup>(z) |
+//! | [`besselj`]`(ν, z)`<br>[`besselj_scaled`]`(ν, z)`<br>[`besselj_seq`]`(ν, z, scaling, n)`<br>[`besselj_seq_into`]`(ν, z, scaling, out)` | J<sub>ν</sub>(z), Bessel first kind | exp(−\|Im(z)\|) · J<sub>ν</sub>(z) |
+//! | [`bessely`]`(ν, z)`<br>[`bessely_scaled`]`(ν, z)`<br>[`bessely_seq`]`(ν, z, scaling, n)`<br>[`bessely_seq_into`]`(ν, z, scaling, out)` | Y<sub>ν</sub>(z), Bessel second kind | exp(−\|Im(z)\|) · Y<sub>ν</sub>(z) |
+//! | [`besseli`]`(ν, z)`<br>[`besseli_scaled`]`(ν, z)`<br>[`besseli_seq`]`(ν, z, scaling, n)`<br>[`besseli_seq_into`]`(ν, z, scaling, out)` | I<sub>ν</sub>(z), modified first kind | exp(−\|Re(z)\|) · I<sub>ν</sub>(z) |
+//! | [`besselk`]`(ν, z)`<br>[`besselk_scaled`]`(ν, z)`<br>[`besselk_seq`]`(ν, z, scaling, n)`<br>[`besselk_seq_into`]`(ν, z, scaling, out)` | K<sub>ν</sub>(z), modified second kind | exp(z) · K<sub>ν</sub>(z) |
+//! | [`hankel1`]`(ν, z)`<br>[`hankel1_scaled`]`(ν, z)`<br>[`hankel1_seq`]`(ν, z, scaling, n)`<br>[`hankel1_seq_into`]`(ν, z, scaling, out)` | H<sub>ν</sub><sup>(1)</sup>(z), Hankel first kind | exp(−iz) · H<sub>ν</sub><sup>(1)</sup>(z) |
+//! | [`hankel2`]`(ν, z)`<br>[`hankel2_scaled`]`(ν, z)`<br>[`hankel2_seq`]`(ν, z, scaling, n)`<br>[`hankel2_seq_into`]`(ν, z, scaling, out)` | H<sub>ν</sub><sup>(2)</sup>(z), Hankel second kind | exp(iz) · H<sub>ν</sub><sup>(2)</sup>(z) |
 //! | [`airy`]`(z)`<br>[`airy_scaled`]`(z)`<br>[`airy_raw`]`(z, scaling)` | Ai(z), Airy first kind | exp(ζ) · Ai(z) |
 //! | [`airyprime`]`(z)`<br>[`airyprime_scaled`]`(z)`<br>[`airyprime_raw`]`(z, scaling)` | Ai′(z), derivative of Airy first kind | exp(ζ) · Ai′(z) |
 //! | [`biry`]`(z)`<br>[`biry_scaled`]`(z)`<br>[`biry_raw`]`(z, scaling)` | Bi(z), Airy second kind | exp(−\|Re(ζ)\|) · Bi(z) |
@@ -2127,7 +2127,7 @@ fn seq_helper<T: BesselFloat>(
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // J_0(z), J_1(z), J_2(z) in one call
-/// let result = besselj_seq(0.0, z, 3, Scaling::Unscaled).unwrap();
+/// let result = besselj_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 0.7652).abs() < 1e-3); // J_0(1) ≈ 0.7652
 /// # }
@@ -2142,8 +2142,8 @@ fn seq_helper<T: BesselFloat>(
 pub fn besselj_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
     seq_helper(n, |out| {
         besselj_seq_impl(nu, z, scaling, out, Workspace::Heap)
@@ -2176,7 +2176,7 @@ pub fn besselj_seq<T: BesselFloat>(
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // Y_0(z), Y_1(z), Y_2(z) in one call
-/// let result = bessely_seq(0.0, z, 3, Scaling::Unscaled).unwrap();
+/// let result = bessely_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 0.0883).abs() < 1e-3); // Y_0(1) ≈ 0.0883
 /// # }
@@ -2191,8 +2191,8 @@ pub fn besselj_seq<T: BesselFloat>(
 pub fn bessely_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
     seq_helper(n, |out| {
         bessely_seq_impl(nu, z, scaling, out, Workspace::Heap)
@@ -2225,7 +2225,7 @@ pub fn bessely_seq<T: BesselFloat>(
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // I_0(z), I_1(z), I_2(z) in one call
-/// let result = besseli_seq(0.0, z, 3, Scaling::Unscaled).unwrap();
+/// let result = besseli_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 1.2661).abs() < 1e-3); // I_0(1) ≈ 1.2661
 /// # }
@@ -2240,8 +2240,8 @@ pub fn bessely_seq<T: BesselFloat>(
 pub fn besseli_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
     seq_helper(n, |out| {
         besseli_seq_impl(nu, z, scaling, out, Workspace::Heap)
@@ -2274,7 +2274,7 @@ pub fn besseli_seq<T: BesselFloat>(
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // K_0(z), K_1(z), K_2(z) in one call
-/// let result = besselk_seq(0.0, z, 3, Scaling::Unscaled).unwrap();
+/// let result = besselk_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 0.4211).abs() < 1e-3); // K_0(1) ≈ 0.4211
 /// # }
@@ -2289,8 +2289,8 @@ pub fn besseli_seq<T: BesselFloat>(
 pub fn besselk_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
     seq_helper(n, |out| besselk_seq_into(nu, z, scaling, out))
 }
@@ -2321,7 +2321,7 @@ pub fn besselk_seq<T: BesselFloat>(
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // H^(1)_0(z), H^(1)_1(z) in one call
-/// let result = hankel1_seq(0.0, z, 2, Scaling::Unscaled).unwrap();
+/// let result = hankel1_seq(0.0, z, Scaling::Unscaled, 2).unwrap();
 /// assert_eq!(result.values.len(), 2);
 /// assert!((result.values[0].im - 0.0883).abs() < 1e-3); // Im = Y_0(1) ≈ 0.0883
 /// # }
@@ -2336,8 +2336,8 @@ pub fn besselk_seq<T: BesselFloat>(
 pub fn hankel1_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
     seq_helper(n, |out| hankel1_seq_into(nu, z, scaling, out))
 }
@@ -2368,7 +2368,7 @@ pub fn hankel1_seq<T: BesselFloat>(
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // H^(2)_0(z), H^(2)_1(z) in one call
-/// let result = hankel2_seq(0.0, z, 2, Scaling::Unscaled).unwrap();
+/// let result = hankel2_seq(0.0, z, Scaling::Unscaled, 2).unwrap();
 /// assert_eq!(result.values.len(), 2);
 /// assert!((result.values[0].im + 0.0883).abs() < 1e-3); // Im = -Y_0(1) ≈ -0.0883
 /// # }
@@ -2383,8 +2383,8 @@ pub fn hankel1_seq<T: BesselFloat>(
 pub fn hankel2_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
     seq_helper(n, |out| hankel2_seq_into(nu, z, scaling, out))
 }
@@ -5033,7 +5033,7 @@ mod seq_vec_tests {
     /// sequences span several stack chunks.
     #[test]
     fn seq_computes_each_function_in_one_call() {
-        type Seq = fn(f64, Complex64, usize, Scaling) -> Result<BesselResult<f64>, Error>;
+        type Seq = fn(f64, Complex64, Scaling, usize) -> Result<BesselResult<f64>, Error>;
         type Impl = for<'a> fn(
             f64,
             Complex64,
@@ -5063,7 +5063,7 @@ mod seq_vec_tests {
                 for z in zs {
                     for n in [1, 2, 5, 40, N] {
                         for scaling in [Scaling::Unscaled, Scaling::Exponential] {
-                            let r = seq(nu, z, n, scaling);
+                            let r = seq(nu, z, scaling, n);
                             let mut out = [Complex64::new(0.0, 0.0); N];
                             let mut ws = [Complex64::new(f64::NAN, f64::NAN); 2 * N];
                             let info = imp(
@@ -5110,7 +5110,7 @@ mod seq_vec_tests {
         let z = Complex::new(0.0_f32, 0.0);
         let n = 4_194_307;
         assert_eq!(
-            bessely_seq(nu, z, n, Scaling::Unscaled).err(),
+            bessely_seq(nu, z, Scaling::Unscaled, n).err(),
             Some(Error::InvalidInput)
         );
         let mut out = alloc::vec![z; n];
@@ -5123,7 +5123,7 @@ mod seq_vec_tests {
     #[test]
     fn seq_matches_seq_into() {
         type Pair = (
-            fn(f64, Complex64, usize, Scaling) -> Result<BesselResult<f64>, Error>,
+            fn(f64, Complex64, Scaling, usize) -> Result<BesselResult<f64>, Error>,
             fn(f64, Complex64, Scaling, &mut [Complex64]) -> Result<SeqInfo, Error>,
         );
         let pairs: [Pair; 6] = [
@@ -5140,7 +5140,7 @@ mod seq_vec_tests {
                 for n in [0, 1, 6] {
                     let mut out = [Complex64::new(0.0, 0.0); 6];
                     let expected = seq_into(nu, z, Scaling::Unscaled, &mut out[..n]);
-                    match seq(nu, z, n, Scaling::Unscaled) {
+                    match seq(nu, z, Scaling::Unscaled, n) {
                         Ok(r) => {
                             let info = expected.unwrap();
                             assert_eq!(r.values, &out[..n]);
