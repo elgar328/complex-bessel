@@ -2086,11 +2086,19 @@ pub fn hankel2_seq_into<T: BesselFloat>(
 
 // ── Allocating sequence functions ──
 
+/// Allocate the n values and fill them with `f`. Arguments that every
+/// function rejects with `InvalidInput` are rejected first, so that a huge n
+/// with them does not allocate (or panic in `vec!`) before the error.
 #[cfg(feature = "std")]
 fn seq_helper<T: BesselFloat>(
+    nu: T,
+    z: Complex<T>,
     n: usize,
     f: impl FnOnce(&mut [Complex<T>]) -> Result<SeqInfo, Error>,
 ) -> Result<BesselResult<T>, Error> {
+    if n == 0 || !nu.is_finite() || !z.re.is_finite() || !z.im.is_finite() {
+        return Err(Error::InvalidInput);
+    }
     let zero = T::zero();
     let mut values = alloc::vec![Complex::new(zero, zero); n];
     let info = f(&mut values)?;
@@ -2145,7 +2153,7 @@ pub fn besselj_seq<T: BesselFloat>(
     scaling: Scaling,
     n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| {
+    seq_helper(nu, z, n, |out| {
         besselj_seq_impl(nu, z, scaling, out, Workspace::Heap)
     })
 }
@@ -2194,7 +2202,7 @@ pub fn bessely_seq<T: BesselFloat>(
     scaling: Scaling,
     n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| {
+    seq_helper(nu, z, n, |out| {
         bessely_seq_impl(nu, z, scaling, out, Workspace::Heap)
     })
 }
@@ -2243,7 +2251,7 @@ pub fn besseli_seq<T: BesselFloat>(
     scaling: Scaling,
     n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| {
+    seq_helper(nu, z, n, |out| {
         besseli_seq_impl(nu, z, scaling, out, Workspace::Heap)
     })
 }
@@ -2292,7 +2300,7 @@ pub fn besselk_seq<T: BesselFloat>(
     scaling: Scaling,
     n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| besselk_seq_into(nu, z, scaling, out))
+    seq_helper(nu, z, n, |out| besselk_seq_into(nu, z, scaling, out))
 }
 
 #[cfg(feature = "std")]
@@ -2339,7 +2347,7 @@ pub fn hankel1_seq<T: BesselFloat>(
     scaling: Scaling,
     n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| hankel1_seq_into(nu, z, scaling, out))
+    seq_helper(nu, z, n, |out| hankel1_seq_into(nu, z, scaling, out))
 }
 
 #[cfg(feature = "std")]
@@ -2386,7 +2394,7 @@ pub fn hankel2_seq<T: BesselFloat>(
     scaling: Scaling,
     n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| hankel2_seq_into(nu, z, scaling, out))
+    seq_helper(nu, z, n, |out| hankel2_seq_into(nu, z, scaling, out))
 }
 
 // ── Tests for non-finite input rejection at the public API level ──
@@ -5023,6 +5031,45 @@ mod seq_tests {
 mod seq_vec_tests {
     use super::*;
     use num_complex::Complex64;
+
+    /// Non-finite arguments are rejected before the n values are allocated:
+    /// with n = usize::MAX, allocating first would panic in `vec!`.
+    #[test]
+    fn seq_rejects_non_finite_arguments_before_allocating() {
+        fn check<T: BesselFloat + core::fmt::Debug>() {
+            type Seq<T> = fn(T, Complex<T>, Scaling, usize) -> Result<BesselResult<T>, Error>;
+            let fns: [Seq<T>; 6] = [
+                besselj_seq,
+                bessely_seq,
+                besseli_seq,
+                besselk_seq,
+                hankel1_seq,
+                hankel2_seq,
+            ];
+            let one = T::one();
+            let bad = [T::nan(), T::infinity(), T::neg_infinity()];
+            let mut args = alloc::vec::Vec::new();
+            for &b in &bad {
+                // ν < 0 for −∞ also covers the negative-order workspaces
+                args.push((b, Complex::new(one, one)));
+                args.push((one, Complex::new(b, one)));
+                args.push((-one - one / (one + one), Complex::new(one, b)));
+            }
+            for f in fns {
+                for &(nu, z) in &args {
+                    for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                        assert_eq!(
+                            f(nu, z, scaling, usize::MAX).err(),
+                            Some(Error::InvalidInput),
+                            "nu={nu:?} z={z:?}"
+                        );
+                    }
+                }
+            }
+        }
+        check::<f64>();
+        check::<f32>();
+    }
 
     /// `_seq` gives every function a heap workspace long enough for one Amos
     /// call (as in 0.4), unlike the stack chunks of `_seq_into`: it must match

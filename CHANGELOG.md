@@ -68,6 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `InvalidInput` for every |ν|, as documented; finite values (J and I at
   integer orders, Y at negative half-integers) still give
   `TotalPrecisionLoss` beyond the range limit, as J does for ν ≥ 0.
+- The `_seq` functions return `Error::InvalidInput` for a non-finite ν or z
+  before allocating the n values, instead of after, which could panic or
+  abort for a huge n.
 
 ### Removed
 

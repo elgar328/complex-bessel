@@ -68,14 +68,14 @@ pub(crate) fn zbesy_with<T: BesselFloat>(
     let czero = Complex::new(zero, zero);
     let hpi_t = T::from_f64(HPI);
 
-    // Zero the output buffer
-    y.fill(czero);
-
     // Input validation (Fortran lines 1342-1348)
     check_args(z, fnu, n)?;
     if z == czero {
         return Err(Error::InvalidInput);
     }
+
+    // Zero the output buffer
+    y.fill(czero);
 
     // Range check, as in the other upper interfaces. The delegates zbesi/zbesk
     // repeat it, but fnu.to_i32() below must already be protected here. They
