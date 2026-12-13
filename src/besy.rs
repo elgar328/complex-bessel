@@ -344,7 +344,7 @@ mod tests {
 
     #[test]
     fn besy_reports_reduced_accuracy_for_large_argument() {
-        // |z| > sqrt(aa) ≈ 32767 (f64) means more than half of the significant
+        // |z| > sqrt(aa) ≈ 32768 (f64) means more than half of the significant
         // digits may be lost (Fortran IERR=3). zbesy used to discard the
         // delegate statuses and always report Normal.
         let mut y = [Complex64::new(0.0, 0.0)];

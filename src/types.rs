@@ -17,7 +17,8 @@ pub enum Accuracy {
     /// Result computed but may have lost more than half of significant digits.
     ///
     /// Triggered when:
-    /// - Bessel functions: |z| or |ν| exceeds ~32767 (f64) or ~2048 (f32)
+    /// - Bessel functions: the larger of |z| and the largest |order| exceeds
+    ///   ~32768 (f64) or ~2048 (f32)
     /// - Airy functions: |z| exceeds ~1024 (f64) or ~161 (f32)
     Reduced,
 }
@@ -56,6 +57,8 @@ pub struct SeqInfo {
 ///
 /// Single-value convenience functions (`besselj`, `besselk`, …) do not expose
 /// this type; they return only the computed value and discard the status.
+///
+/// Requires the `std` feature (enabled by default).
 #[cfg(feature = "std")]
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -143,7 +146,7 @@ pub(crate) enum AiryDerivative {
 pub enum Error {
     /// Invalid input (e.g., non-finite z or ν, z=0 for K, H, Y (except at
     /// negative half-integer orders), and J, I of negative non-integer order,
-    /// n < 1 in sequence functions).
+    /// n = 0 or an empty `out` in sequence functions).
     InvalidInput,
     /// Overflow: |z| or |ν| too large, or |z| too small.
     Overflow,

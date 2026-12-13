@@ -60,8 +60,8 @@
 //! large enough that the unscaled result would overflow or underflow.
 //!
 //! The unscaled values leave the floating-point range once |Re(z)| (I, K) or
-//! |Im(z)| (J, Y, H) exceeds about 700 for f64, but already about 80 for f32;
-//! for the Airy functions, once |z| exceeds about 100 (f64) or 24 (f32).
+//! |Im(z)| (J, Y, H) exceeds about 700 for f64 or about 80 for f32, and the
+//! Airy functions do so once |z| exceeds about 100 (f64) or 24 (f32).
 //! Growing values then give [`Error::Overflow`]; decaying ones (K, H, Ai)
 //! underflow to zero, counted in the `underflow_count` of the sequence
 //! functions.
@@ -109,10 +109,10 @@
 //! |f(z)|; its relative error grows roughly like ε/|cos(νπ)| (or
 //! ε/|sin(νπ)|). An example is Re J<sub>ν</sub>(−x) = cos(νπ) J<sub>ν</sub>(x).
 //!
-//! Only values exactly on an axis are recomputed. Next to an axis (e.g.
-//! Im z = 10⁻¹⁰·|z|) the same cancellation remains, less deep the farther z
-//! is from the axis, and the parts are accurate only relative to |f(z)|, as
-//! in Amos.
+//! Only values exactly on an axis are recomputed. Near an axis (e.g.
+//! Im z = 10⁻¹⁰·|z|) the same cancellation remains, becoming weaker the
+//! farther z is from the axis, and the parts are accurate only relative to
+//! |f(z)|, as in Amos.
 //!
 //! For f32, J<sub>ν</sub>(x) on the real axis with ν ≳ 10 and 35 ≲ x ≲ 45 errs
 //! by up to about 7e-3·|H<sub>ν</sub>(x)|, as in Amos's single-precision CBESJ.
@@ -135,11 +135,14 @@
 //!
 //! | Status | Meaning |
 //! |--------|---------|
-//! | [`Normal`](Accuracy::Normal) | Full machine precision |
+//! | [`Normal`](Accuracy::Normal) | No significant precision loss detected |
 //! | [`Reduced`](Accuracy::Reduced) | More than half of significant digits may be lost |
 //!
-//! [`Reduced`](Accuracy::Reduced) is extremely rare in practice. SciPy's Bessel wrappers also silently
-//! discard the equivalent Amos IERR=3 flag by default.
+//! [`Reduced`](Accuracy::Reduced) depends only on the arguments: for the Bessel
+//! functions, it is returned when the larger of |z| and the largest |order| in
+//! the sequence exceeds about 32768 (f64) or 2048 (f32); for the Airy
+//! functions, when |z| exceeds about 1024 (f64) or 161 (f32). SciPy's Bessel
+//! wrappers also silently discard the equivalent Amos IERR=3 flag by default.
 //!
 //! To check the accuracy status, use a `_seq`/`_seq_into` function (Bessel) or a
 //! `_raw` function (Airy):
@@ -163,7 +166,7 @@
 //!
 //! | Variant | Cause |
 //! |---------|-------|
-//! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 for K, H, Y (except at negative half-integer orders) and for J, I of negative non-integer order; n < 1 (empty `out`) |
+//! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 for K, H, Y (except at negative half-integer orders) and for J, I of negative non-integer order; n = 0 (`_seq`) or empty `out` (`_seq_into`) |
 //! | [`Overflow`](Error::Overflow) | \|z\| or \|ν\| too large (or \|z\| too small) for a finite result |
 //! | [`TotalPrecisionLoss`](Error::TotalPrecisionLoss) | \|z\| or \|ν\| too large for meaningful computation |
 //! | [`ConvergenceFailure`](Error::ConvergenceFailure) | internal algorithm did not converge |
@@ -1803,11 +1806,11 @@ fn hankel_seq_impl<T: BesselFloat>(
 /// returned, the contents of `out` are unspecified.
 ///
 /// For negative non-integer ν, the Y values of the reflection formula need
-/// workspace. It is a 1 KB stack buffer (f64), so long sequences are computed
-/// in chunks. That is somewhat slower than [`besselj_seq`], and the last digits
-/// can differ (within the accuracy of the single-value functions); close to
-/// the overflow limit, one of the two can even return an error where the
-/// other succeeds.
+/// workspace. This workspace is a 1 KB stack buffer (f64), so long sequences
+/// are computed in chunks. That makes them somewhat slower than with
+/// [`besselj_seq`], and the last digits can differ from [`besselj_seq`]
+/// (within the accuracy of the single-value functions). Close to the overflow
+/// limit, one of the two may return an error where the other succeeds.
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -1852,11 +1855,12 @@ pub fn besselj_seq_into<T: BesselFloat>(
 /// returned, the contents of `out` are unspecified.
 ///
 /// The K values that Y is computed from (and, for negative non-integer ν, the
-/// second function of the reflection formula) need workspace. It is a 1 KB
-/// stack buffer (f64), so long sequences are computed in chunks. That is
-/// somewhat slower than [`bessely_seq`], and the last digits can differ
-/// (within the accuracy of the single-value functions); close to the overflow
-/// limit, one of the two can even return an error where the other succeeds.
+/// second function of the reflection formula) need workspace. This workspace
+/// is a 1 KB stack buffer (f64), so long sequences are computed in chunks.
+/// That makes them somewhat slower than with [`bessely_seq`], and the last
+/// digits can differ from [`bessely_seq`] (within the accuracy of the
+/// single-value functions). Close to the overflow limit, one of the two may
+/// return an error where the other succeeds.
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -1901,11 +1905,11 @@ pub fn bessely_seq_into<T: BesselFloat>(
 /// returned, the contents of `out` are unspecified.
 ///
 /// For negative non-integer ν, the I values of the reflection formula need
-/// workspace. It is a 1 KB stack buffer (f64), so long sequences are computed
-/// in chunks. That is somewhat slower than [`besseli_seq`], and the last digits
-/// can differ (within the accuracy of the single-value functions); close to
-/// the overflow limit, one of the two can even return an error where the
-/// other succeeds.
+/// workspace. This workspace is a 1 KB stack buffer (f64), so long sequences
+/// are computed in chunks. That makes them somewhat slower than with
+/// [`besseli_seq`], and the last digits can differ from [`besseli_seq`]
+/// (within the accuracy of the single-value functions). Close to the overflow
+/// limit, one of the two may return an error where the other succeeds.
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2100,9 +2104,11 @@ fn seq_helper<T: BesselFloat>(
 ///
 /// Allocating version of [`besselj_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
 /// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2127,7 +2133,7 @@ fn seq_helper<T: BesselFloat>(
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
 /// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
@@ -2147,9 +2153,11 @@ pub fn besselj_seq<T: BesselFloat>(
 ///
 /// Allocating version of [`bessely_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
 /// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2174,7 +2182,7 @@ pub fn besselj_seq<T: BesselFloat>(
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0 (unless every order is a negative half-integer, where Y_ν(0) = 0).
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0 (unless every order is a negative half-integer, where Y_ν(0) = 0).
 /// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
@@ -2194,9 +2202,11 @@ pub fn bessely_seq<T: BesselFloat>(
 ///
 /// Allocating version of [`besseli_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
 /// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2221,7 +2231,7 @@ pub fn bessely_seq<T: BesselFloat>(
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
 /// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
@@ -2241,9 +2251,11 @@ pub fn besseli_seq<T: BesselFloat>(
 ///
 /// Allocating version of [`besselk_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
 /// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2268,7 +2280,7 @@ pub fn besseli_seq<T: BesselFloat>(
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0.
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0.
 /// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
@@ -2286,9 +2298,11 @@ pub fn besselk_seq<T: BesselFloat>(
 ///
 /// Allocating version of [`hankel1_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
 /// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2313,7 +2327,7 @@ pub fn besselk_seq<T: BesselFloat>(
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0.
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0.
 /// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
@@ -2331,9 +2345,11 @@ pub fn hankel1_seq<T: BesselFloat>(
 ///
 /// Allocating version of [`hankel2_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
 /// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2358,7 +2374,7 @@ pub fn hankel1_seq<T: BesselFloat>(
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0.
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0.
 /// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
@@ -4469,7 +4485,7 @@ mod seq_tests {
         }
     }
 
-    /// Above the half-precision threshold of |z| (~32767 for f64, ~2048 for
+    /// Above the half-precision threshold of |z| (~32768 for f64, ~2048 for
     /// f32), every path must report `Reduced`: positive ν, the negative
     /// lattices, crossings, and Y's chunked K values (n > SEQ_WORKSPACE).
     #[test]

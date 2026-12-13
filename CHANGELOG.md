@@ -17,11 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   release. A `match` on `Error` or `Accuracy` needs a `_` arm, and the result
   structs can no longer be built with a struct literal or destructured
   without `..`; reading their fields is unchanged.
-- Large orders (ν above about 86 for f64, 34 for f32) computed by Amos's
-  region-2 uniform asymptotic expansion (I and K near the imaginary axis; J,
-  Y, and H near the real axis) are about 5% faster, and K and H sequences
-  there that need analytic continuation about 13% faster. Results are
-  unchanged bit for bit.
+- Values at large orders (ν above about 86 for f64, 34 for f32) are faster to
+  compute where Amos's region-2 uniform asymptotic expansion is used (I and K
+  near the imaginary axis; J, Y, and H near the real axis): about 5% in
+  general, and about 13% for K and H sequences that need analytic
+  continuation. Results are unchanged bit for bit.
 
 ### Fixed
 
@@ -31,9 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exp(−2 Re z) underflowed, so ν = −800.5 at z = 400 gave 9.3e-290 instead of
   1.4e-62. SciPy's `ive` and Julia's `besselix` return the same wrong value.
 - The same functions returned `Error::Overflow` for non-integer ν < 0 when
-  |ν| is well above |z|, although the result is representable: the K term was
-  taken from Amos's scaled exp(z)·K, which overflows for Re z > 0, and for
-  Re z < 0 Amos's scaled K overflow test fails (as in the Fortran ZBESK).
+  |ν| is well above |z|, even though the result is representable. The K term
+  came from Amos's scaled exp(z)·K, which overflows for Re z > 0; for
+  Re z < 0, Amos's scaled-K overflow test fails (as in the Fortran ZBESK).
   Unscaled K is now used for Re z > 0, and as the fallback for Re z ≤ 0, so
   ν = −900.5 at z = 400 gives 1570.8 and ν = −900.3 at z = −360 gives
   6.7e64 − 9.2e64i. SciPy's `ive` returns NaN at both points. Where K_|ν|(z)
@@ -50,9 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unchanged bit for bit.
 - At z = 0, J, Y, and I with ν < 0 and |ν| beyond the range limit (~1.07e9
   for f64, ~4.2e6 for f32) returned `Error::TotalPrecisionLoss` instead of
-  `Error::InvalidInput` for some orders where the function is infinite, e.g.
+  `Error::InvalidInput` at some orders where the function is infinite (e.g.
   J and Y at ν = −1e10 − 0.3, I at ν = −1e10 − 0.5, and Y at integer
-  ν ≤ −2⁶³, which was treated as a non-integer order. Infinite values now give
+  ν ≤ −2⁶³, which was treated as a non-integer order). Infinite values now give
   `InvalidInput` for every |ν|, as documented; finite values (J and I at
   integer orders, Y at negative half-integers) still give
   `TotalPrecisionLoss` beyond the range limit, as J does for ν ≥ 0.
