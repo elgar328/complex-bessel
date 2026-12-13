@@ -36,8 +36,7 @@ complex-bessel = "0.5"
 ```
 
 ```rust
-use complex_bessel::*;
-use num_complex::Complex;
+use complex_bessel::*; // includes Complex, re-exported from num-complex
 
 let z = Complex::new(1.0, 2.0);
 
@@ -90,7 +89,6 @@ To check the accuracy status, use a `_seq`/`_seq_into` function (Bessel) or a `_
 
 ```rust
 use complex_bessel::*;
-use num_complex::Complex;
 
 let z = Complex::new(1.0, 2.0);
 let mut out = [Complex::new(0.0, 0.0); 1];

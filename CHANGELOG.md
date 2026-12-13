@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Complex` is re-exported from num-complex, so `use complex_bessel::*;` is
+  enough to call the functions without depending on num-complex directly.
+  It is the same type, so code that uses num-complex 0.4 directly is
+  unaffected.
+
 ### Changed
 
 - `BesselFloat` is sealed: it is implemented for `f32` and `f64` only and

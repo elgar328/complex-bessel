@@ -1,5 +1,4 @@
 use complex_bessel::*;
-use num_complex::Complex;
 
 fn main() {
     let z = Complex::new(1.0_f64, 2.0);

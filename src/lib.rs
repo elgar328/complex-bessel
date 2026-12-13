@@ -12,8 +12,7 @@
 //! # Quick start
 //!
 //! ```
-//! use complex_bessel::*;
-//! use num_complex::Complex;
+//! use complex_bessel::*; // includes Complex, re-exported from num-complex
 //!
 //! let z = Complex::new(1.0, 2.0);
 //!
@@ -149,7 +148,6 @@
 //!
 //! ```
 //! use complex_bessel::*;
-//! use num_complex::Complex;
 //!
 //! let z = Complex::new(1.0, 2.0);
 //! let mut out = [Complex::new(0.0, 0.0); 1];
@@ -210,7 +208,11 @@ pub use machine::BesselFloat;
 pub use types::BesselResult;
 pub use types::{Accuracy, AiryResult, Error, Scaling, SeqInfo};
 
-use num_complex::Complex;
+/// The complex number type of all arguments and results, re-exported from
+/// [`num_complex`] so that depending on it directly is optional.
+#[doc(no_inline)]
+pub use num_complex::Complex;
+
 use types::{AiryDerivative, HankelKind};
 use utils::{Workspace, with_workspace};
 
