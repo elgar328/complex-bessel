@@ -88,10 +88,8 @@ pub(crate) fn zuni1<T: BesselFloat>(
             // Overflow (label 120 → NZ=-1)
             return Err(Error::Overflow);
         }
-        // All underflow (label 130 → set all to zero)
-        nz = n;
-        y.fill(czero);
-        return Ok(UniOutput { nz, nlast: 0 });
+        // All underflow (label 130 → NZ=N); y is already zero from the entry fill
+        return Ok(UniOutput { nz: n, nlast: 0 });
     }
 
     // ── Label 30: compute first min(2, nd) terms directly (Fortran lines 6908-6965) ──

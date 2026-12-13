@@ -81,12 +81,11 @@ pub(crate) fn zuni2<T: BesselFloat>(
 
     if rs1.abs() > elim {
         if rs1 > zero {
+            // Overflow (label 140 → NZ=-1)
             return Err(Error::Overflow);
         }
-        // All underflow
-        nz = n;
-        y.fill(czero);
-        return Ok(UniOutput { nz, nlast: 0 });
+        // All underflow (label 150 → NZ=N); y is already zero from the entry fill
+        return Ok(UniOutput { nz: n, nlast: 0 });
     }
 
     // ── Label 40: main computation loop (Fortran lines 7145-7263) ──
