@@ -256,8 +256,7 @@ impl core::error::Error for Error {}
 /// Control:
 ///
 /// ```
-/// use complex_bessel::{AiryResult, Scaling, SeqInfo, airy_raw, besselk_seq_into};
-/// use num_complex::Complex;
+/// use complex_bessel::{AiryResult, Complex, Scaling, SeqInfo, airy_raw, besselk_seq_into};
 /// let z = Complex::new(1.0_f64, 0.5);
 /// let mut out = [Complex::new(0.0, 0.0); 3];
 /// let SeqInfo { underflow_count, .. } = besselk_seq_into(0.0, z, Scaling::Unscaled, &mut out)
@@ -283,8 +282,7 @@ pub struct NonExhaustiveDoctests;
 /// Control:
 ///
 /// ```
-/// use complex_bessel::{BesselResult, Scaling, besselk_seq};
-/// use num_complex::Complex;
+/// use complex_bessel::{BesselResult, Complex, Scaling, besselk_seq};
 /// let BesselResult { values, .. } =
 ///     besselk_seq(0.0, Complex::new(1.0_f64, 0.5), Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(values.len(), 3);
