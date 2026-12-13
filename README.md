@@ -106,8 +106,8 @@ All functions return `Result<_, Error>`. The four error variants are:
 | Variant | Cause |
 |---------|-------|
 | `InvalidInput` | non-finite z or ν; z = 0 for K, H, Y (except at negative half-integer orders) and for J, I of negative non-integer order; n = 0 (`_seq`) or empty `out` (`_seq_into`) |
-| `Overflow` | \|z\| or \|ν\| too large (or \|z\| too small) for a finite result |
-| `TotalPrecisionLoss` | \|z\| or \|ν\| too large for meaningful computation |
+| `Overflow` | \|z\| or the largest \|order\| too large (or \|z\| too small) for a finite result |
+| `TotalPrecisionLoss` | \|z\| or the largest \|order\| too large for meaningful computation |
 | `ConvergenceFailure` | internal algorithm did not converge |
 
 ## Using without `std`

@@ -165,8 +165,8 @@
 //! | Variant | Cause |
 //! |---------|-------|
 //! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 for K, H, Y (except at negative half-integer orders) and for J, I of negative non-integer order; n = 0 (`_seq`) or empty `out` (`_seq_into`) |
-//! | [`Overflow`](Error::Overflow) | \|z\| or \|ν\| too large (or \|z\| too small) for a finite result |
-//! | [`TotalPrecisionLoss`](Error::TotalPrecisionLoss) | \|z\| or \|ν\| too large for meaningful computation |
+//! | [`Overflow`](Error::Overflow) | \|z\| or the largest \|order\| too large (or \|z\| too small) for a finite result |
+//! | [`TotalPrecisionLoss`](Error::TotalPrecisionLoss) | \|z\| or the largest \|order\| too large for meaningful computation |
 //! | [`ConvergenceFailure`](Error::ConvergenceFailure) | internal algorithm did not converge |
 //!
 //! # Using without `std`
@@ -1133,7 +1133,7 @@ pub fn biryprime_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Err
 /// Airy function Ai(z) with accuracy status.
 ///
 /// Like [`airy`], but returns an [`AiryResult`] that includes an [`Accuracy`] status:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -1165,7 +1165,7 @@ pub fn airy_raw<T: BesselFloat>(z: Complex<T>, scaling: Scaling) -> Result<AiryR
 /// Derivative of the Airy function Ai'(z) with accuracy status.
 ///
 /// Like [`airyprime`], but returns an [`AiryResult`] that includes an [`Accuracy`] status:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -1200,7 +1200,7 @@ pub fn airyprime_raw<T: BesselFloat>(
 /// Airy function of the second kind Bi(z) with accuracy status.
 ///
 /// Like [`biry`], but returns an [`AiryResult`] that includes an [`Accuracy`] status:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -1232,7 +1232,7 @@ pub fn biry_raw<T: BesselFloat>(z: Complex<T>, scaling: Scaling) -> Result<AiryR
 /// Derivative of the Airy function of the second kind Bi'(z) with accuracy status.
 ///
 /// Like [`biryprime`], but returns an [`AiryResult`] that includes an [`Accuracy`] status:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -2087,7 +2087,7 @@ fn seq_helper<T: BesselFloat>(
 /// Requires the `std` feature (enabled by default).
 ///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -2135,7 +2135,7 @@ pub fn besselj_seq<T: BesselFloat>(
 /// Requires the `std` feature (enabled by default).
 ///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -2183,7 +2183,7 @@ pub fn bessely_seq<T: BesselFloat>(
 /// Requires the `std` feature (enabled by default).
 ///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -2231,7 +2231,7 @@ pub fn besseli_seq<T: BesselFloat>(
 /// Requires the `std` feature (enabled by default).
 ///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -2277,7 +2277,7 @@ pub fn besselk_seq<T: BesselFloat>(
 /// Requires the `std` feature (enabled by default).
 ///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -2323,7 +2323,7 @@ pub fn hankel1_seq<T: BesselFloat>(
 /// Requires the `std` feature (enabled by default).
 ///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];

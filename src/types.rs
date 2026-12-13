@@ -148,9 +148,9 @@ pub enum Error {
     /// negative half-integer orders), and J, I of negative non-integer order,
     /// n = 0 or an empty `out` in sequence functions).
     InvalidInput,
-    /// Overflow: |z| or |ν| too large, or |z| too small.
+    /// Overflow: |z| or the largest |order| too large, or |z| too small.
     Overflow,
-    /// |z| or |ν| too large for meaningful computation.
+    /// |z| or the largest |order| too large for meaningful computation.
     TotalPrecisionLoss,
     /// Algorithm did not meet termination criteria.
     ConvergenceFailure,
