@@ -11,7 +11,7 @@
 //! (-2). On success they return `nz: usize`, the number of output components
 //! set to zero by underflow (`zuoik`: the number of trailing components it
 //! zeroed; `zuni1`/`zuni2`/`zbuni`: `UniOutput` with `nz` and `nlast`), or
-//! `()` when no component can underflow (`zasyi`, `zmlri`). The
+//! `()` when no component can underflow (`zasyi`, `zmlri`, `zwrsk`). The
 //! upper-interface functions (`zbesj`, `zbesy`, etc.) return the public
 //! `Result<(usize, Accuracy), Error>`.
 //!

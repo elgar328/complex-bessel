@@ -14,7 +14,8 @@ use crate::utils::{mul_add, zabs, zdiv};
 
 /// Compute I Bessel function for Re(z) >= 0 via Wronskian normalization.
 ///
-/// Writes results into `y` and returns `nz` (underflow count, always 0 on success).
+/// Writes results into `y`. No component can underflow: Fortran's NZ is 0
+/// on success.
 ///
 /// Equivalent to Fortran ZWRSK in TOMS 644 (zbsubs.f lines 3527-3621).
 ///
@@ -31,11 +32,10 @@ pub(crate) fn zwrsk<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> Result<usize, Error> {
+) -> Result<(), Error> {
     let zero = T::zero();
     let one = T::one();
     let czero = Complex::new(zero, zero);
-    let nz: usize = 0;
     let n = y.len();
 
     // ── Step 1: K(fnu, z) and K(fnu+1, z) via zbknu (Fortran line 3550) ──
@@ -88,7 +88,7 @@ pub(crate) fn zwrsk<T: BesselFloat>(
     y[0] = cinu * csclr;
 
     if n == 1 {
-        return Ok(nz);
+        return Ok(());
     }
 
     // ── Step 4: Forward recurrence (Fortran lines 3607-3615) ──
@@ -98,7 +98,7 @@ pub(crate) fn zwrsk<T: BesselFloat>(
         *item = cinu * csclr;
     }
 
-    Ok(nz)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -137,8 +137,7 @@ mod tests {
         let alim = f64::alim();
 
         let mut y = [Complex64::new(0.0, 0.0)];
-        let nz = zwrsk(z, 0.0, Scaling::Unscaled, &mut y, tol, elim, alim).unwrap();
-        assert_eq!(nz, 0);
+        zwrsk(z, 0.0, Scaling::Unscaled, &mut y, tol, elim, alim).unwrap();
         let err = (y[0].re - 1.2660658777520084).abs();
         assert!(err < 1e-13, "I(0,1) error = {err:.2e}");
         assert!(y[0].im.abs() < 1e-14);
