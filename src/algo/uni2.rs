@@ -74,14 +74,6 @@ pub(crate) fn zuni2<T: BesselFloat>(
     let ang = T::from_f64(HPI) * (fnu - T::from_f64(inu as f64));
     let c2_base = Complex::new(ang.cos(), ang.sin());
 
-    // IN = (INU + N - 1) mod 4 (0-based)
-    let in_idx = (inu + n - 1) % 4;
-    let mut c2 = c2_base * Complex::new(T::from_f64(CIPR[in_idx]), T::from_f64(CIPI[in_idx]));
-
-    if z.im <= zero {
-        c2 = c2.conj();
-    }
-
     // ── Check first member for overflow/underflow (Fortran lines 7127-7144) ──
     let fn_val = fnu.max(one);
     let result0 = zunhj(zn, fn_val, SumOption::SkipSum, tol);
@@ -110,7 +102,14 @@ pub(crate) fn zuni2<T: BesselFloat>(
         let mut iflag: usize = 2;
         let mut cy = [czero; 2];
 
-        let mut computed_ok = true;
+        // C2 for the highest order fnu + nd - 1: IN = (INU + ND - 1) mod 4
+        // (0-based), as set before label 40 and again on each retry
+        // (Fortran lines 7113-7122, 7292-7296)
+        let in_idx = (inu + nd - 1) % 4;
+        let mut c2 = c2_base * Complex::new(T::from_f64(CIPR[in_idx]), T::from_f64(CIPI[in_idx]));
+        if z.im <= zero {
+            c2 = c2.conj();
+        }
 
         #[allow(clippy::needless_range_loop)]
         for i in 0..nn {
@@ -130,100 +129,43 @@ pub(crate) fn zuni2<T: BesselFloat>(
             };
 
             // ── Overflow/underflow test (Fortran lines 7167-7203) ──
+            // Every exit to label 120 yields None.
             let mut rs1 = s1_exp.re;
-            if rs1.abs() > elim {
-                if rs1 > zero {
-                    return Uni2Output { nz: -1, nlast: 0 };
-                }
-                // Underflow (Fortran label 120)
-                y[nd - 1] = czero;
-                nz += 1;
-                nd -= 1;
-                if nd == 0 {
-                    return Uni2Output { nz, nlast: 0 };
-                }
-                let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim);
-                if nuf < 0 {
-                    return Uni2Output { nz: -1, nlast: 0 };
-                }
-                nd -= nuf as usize;
-                nz += nuf;
-                if nd == 0 {
-                    return Uni2Output { nz, nlast: 0 };
-                }
-                let fn_check = fnu + T::from_f64((nd - 1) as f64);
-                if fn_check >= fnul {
-                    // Recalculate C2 (Fortran lines 7292-7296)
-                    let in_idx2 = (inu + nd - 1) % 4;
-                    c2 = c2_base
-                        * Complex::new(T::from_f64(CIPR[in_idx2]), T::from_f64(CIPI[in_idx2]));
-                    if z.im <= zero {
-                        c2 = c2.conj();
-                    }
-                    computed_ok = false;
-                    break;
-                }
-                nlast = nd as i32;
-                return Uni2Output { nz, nlast };
-            }
-
-            if i == 0 {
-                iflag = 2;
-            }
-            if rs1.abs() >= alim {
-                // Refine test (Fortran lines 7175-7181)
-                let aphi = zabs(result.phi);
-                let aarg = zabs(result.arg);
-                rs1 = rs1 + aphi.ln() - T::from_f64(0.25) * aarg.ln() - T::from_f64(AIC);
+            let on_scale = 'member: {
                 if rs1.abs() > elim {
-                    if rs1 > zero {
-                        return Uni2Output { nz: -1, nlast: 0 };
-                    }
-                    y[nd - 1] = czero;
-                    nz += 1;
-                    nd -= 1;
-                    if nd == 0 {
-                        return Uni2Output { nz, nlast: 0 };
-                    }
-                    let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim);
-                    if nuf < 0 {
-                        return Uni2Output { nz: -1, nlast: 0 };
-                    }
-                    nd -= nuf as usize;
-                    nz += nuf;
-                    if nd == 0 {
-                        return Uni2Output { nz, nlast: 0 };
-                    }
-                    let fn_check = fnu + T::from_f64((nd - 1) as f64);
-                    if fn_check >= fnul {
-                        let in_idx2 = (inu + nd - 1) % 4;
-                        c2 = c2_base
-                            * Complex::new(T::from_f64(CIPR[in_idx2]), T::from_f64(CIPI[in_idx2]));
-                        if z.im <= zero {
-                            c2 = c2.conj();
-                        }
-                        computed_ok = false;
-                        break;
-                    }
-                    nlast = nd as i32;
-                    return Uni2Output { nz, nlast };
+                    break 'member None;
                 }
                 if i == 0 {
-                    iflag = if rs1 < zero { 1 } else { 3 };
+                    iflag = 2;
                 }
-            }
+                if rs1.abs() >= alim {
+                    // Refine test (Fortran lines 7175-7181)
+                    let aphi = zabs(result.phi);
+                    let aarg = zabs(result.arg);
+                    rs1 = rs1 + aphi.ln() - T::from_f64(0.25) * aarg.ln() - T::from_f64(AIC);
+                    if rs1.abs() > elim {
+                        break 'member None;
+                    }
+                    if i == 0 {
+                        iflag = if rs1 < zero { 1 } else { 3 };
+                    }
+                }
 
-            // ── Scale S1 and compute S2 (Fortran lines 7187-7216) ──
-            // S2 = PHI * (Ai*ASUM + Ai'*BSUM)
-            let (ai, dai) = scaled_airy_pair(result.arg);
+                // ── Scale S1 and compute S2 (Fortran lines 7187-7216) ──
+                // S2 = PHI * (Ai*ASUM + Ai'*BSUM)
+                let (ai, dai) = scaled_airy_pair(result.arg);
+                let s2_airy = result.phi * mul_add(ai, result.asum, dai * result.bsum);
+                let s1_scaled = exp_scaled(s1_exp, cssr[iflag - 1]);
+                let s2_val = s2_airy * s1_scaled;
+                if iflag == 1 && zuchk(s2_val, bry0, tol) {
+                    break 'member None;
+                }
+                Some(s2_val)
+            };
 
-            let s2_airy = result.phi * mul_add(ai, result.asum, dai * result.bsum);
-
-            let s1_scaled = exp_scaled(s1_exp, cssr[iflag - 1]);
-            let mut s2_val = s2_airy * s1_scaled;
-
-            if iflag == 1 && zuchk(s2_val, bry0, tol) {
-                // Label 120: overflow if RS1 > 0, otherwise underflow
+            let Some(mut s2_val) = on_scale else {
+                // Label 120: overflow (label 140) if RS1 > 0, otherwise the
+                // member at order fnu + nd - 1 underflows (Fortran lines 7266-7297)
                 if rs1 > zero {
                     return Uni2Output { nz: -1, nlast: 0 };
                 }
@@ -244,18 +186,11 @@ pub(crate) fn zuni2<T: BesselFloat>(
                 }
                 let fn_check = fnu + T::from_f64((nd - 1) as f64);
                 if fn_check >= fnul {
-                    let in_idx2 = (inu + nd - 1) % 4;
-                    c2 = c2_base
-                        * Complex::new(T::from_f64(CIPR[in_idx2]), T::from_f64(CIPI[in_idx2]));
-                    if z.im <= zero {
-                        c2 = c2.conj();
-                    }
-                    computed_ok = false;
-                    break;
+                    continue 'label40; // retry with reduced nd
                 }
                 nlast = nd as i32;
                 return Uni2Output { nz, nlast };
-            }
+            };
 
             // Conjugation for ZI <= 0 (Fortran line 7205)
             if z.im <= zero {
@@ -276,10 +211,6 @@ pub(crate) fn zuni2<T: BesselFloat>(
             } else {
                 mul_neg_i(c2)
             };
-        }
-
-        if !computed_ok {
-            continue 'label40;
         }
 
         // ── Backward recurrence (decreasing order) for the remaining terms (Fortran lines 7218-7263) ──

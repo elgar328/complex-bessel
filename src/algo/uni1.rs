@@ -99,7 +99,6 @@ pub(crate) fn zuni1<T: BesselFloat>(
         let mut iflag: usize = 2; // default scaling level (1-based for cssr/csrr indexing)
         let mut cy = [czero; 2]; // CYR, CYI workspace
 
-        let mut computed_ok = true;
         #[allow(clippy::needless_range_loop)]
         for i in 0..nn {
             // fn = fnu + (nd - 1 - i) (Fortran: FN = FNU + FLOAT(ND-I), with Fortran I=1..NN)
@@ -120,21 +119,49 @@ pub(crate) fn zuni1<T: BesselFloat>(
             };
 
             // ── Test for underflow/overflow (Fortran lines 6931-6958) ──
+            // Every exit to label 110 yields None.
             let mut rs1 = s1_exp.re;
-            if rs1.abs() > elim {
-                // label 110: underflow or overflow
+            let on_scale = 'member: {
+                if rs1.abs() > elim {
+                    break 'member None;
+                }
+                if i == 0 {
+                    iflag = 2;
+                }
+                if rs1.abs() >= alim {
+                    // Refine test (Fortran lines 6938-6943)
+                    let aphi = zabs(result.phi);
+                    rs1 = rs1 + aphi.ln();
+                    if rs1.abs() > elim {
+                        break 'member None;
+                    }
+                    if i == 0 {
+                        iflag = if rs1 < zero { 1 } else { 3 };
+                    }
+                }
+
+                // ── Scale S1 and compute S2 = PHI * SUM (Fortran lines 6948-6964) ──
+                let s2 = result.phi * result.sum;
+                let s1_scaled = exp_scaled(s1_exp, cssr[iflag - 1]);
+                let s2_final = s2 * s1_scaled;
+                if iflag == 1 && zuchk(s2_final, bry0, tol) {
+                    break 'member None;
+                }
+                Some(s2_final)
+            };
+
+            let Some(s2_final) = on_scale else {
+                // Label 110: overflow (label 120) if RS1 > 0, otherwise the
+                // member at order fnu + nd - 1 underflows (Fortran lines 7017-7035)
                 if rs1 > zero {
-                    // Overflow (label 120)
                     return Uni1Output { nz: -1, nlast: 0 };
                 }
-                // Underflow: set y[nd-1] = 0, adjust nd (Fortran lines 7017-7032)
                 y[nd - 1] = czero;
                 nz += 1;
                 nd -= 1;
                 if nd == 0 {
                     return Uni1Output { nz, nlast: 0 };
                 }
-                // ZUOIK additional check
                 let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim);
                 if nuf < 0 {
                     return Uni1Output { nz: -1, nlast: 0 };
@@ -150,90 +177,13 @@ pub(crate) fn zuni1<T: BesselFloat>(
                 }
                 nlast = nd as i32;
                 return Uni1Output { nz, nlast };
-            }
-
-            if i == 0 {
-                iflag = 2;
-            }
-            if rs1.abs() >= alim {
-                // Refine test (Fortran lines 6938-6943)
-                let aphi = zabs(result.phi);
-                rs1 = rs1 + aphi.ln();
-                if rs1.abs() > elim {
-                    // label 110
-                    if rs1 > zero {
-                        return Uni1Output { nz: -1, nlast: 0 };
-                    }
-                    y[nd - 1] = czero;
-                    nz += 1;
-                    nd -= 1;
-                    if nd == 0 {
-                        return Uni1Output { nz, nlast: 0 };
-                    }
-                    let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim);
-                    if nuf < 0 {
-                        return Uni1Output { nz: -1, nlast: 0 };
-                    }
-                    nd -= nuf as usize;
-                    nz += nuf;
-                    if nd == 0 {
-                        return Uni1Output { nz, nlast: 0 };
-                    }
-                    let fn_check = fnu + T::from_f64((nd - 1) as f64);
-                    if fn_check >= fnul {
-                        continue 'label30;
-                    }
-                    nlast = nd as i32;
-                    return Uni1Output { nz, nlast };
-                }
-                if i == 0 {
-                    iflag = if rs1 < zero { 1 } else { 3 };
-                }
-            }
-
-            // ── Scale S1 and compute S2 = PHI * SUM (Fortran lines 6948-6964) ──
-            let s2 = result.phi * result.sum;
-            let s1_scaled = exp_scaled(s1_exp, cssr[iflag - 1]);
-            let s2_final = s2 * s1_scaled;
-
-            if iflag == 1 && zuchk(s2_final, bry0, tol) {
-                // Underflow (label 110)
-                if rs1 > zero {
-                    return Uni1Output { nz: -1, nlast: 0 };
-                }
-                y[nd - 1] = czero;
-                nz += 1;
-                nd -= 1;
-                if nd == 0 {
-                    return Uni1Output { nz, nlast: 0 };
-                }
-                let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim);
-                if nuf < 0 {
-                    return Uni1Output { nz: -1, nlast: 0 };
-                }
-                nd -= nuf as usize;
-                nz += nuf;
-                if nd == 0 {
-                    return Uni1Output { nz, nlast: 0 };
-                }
-                let fn_check = fnu + T::from_f64((nd - 1) as f64);
-                if fn_check >= fnul {
-                    computed_ok = false;
-                    break;
-                }
-                nlast = nd as i32;
-                return Uni1Output { nz, nlast };
-            }
+            };
 
             // Store results (Fortran lines 6960-6964)
             cy[i] = s2_final;
             // m = nd - i (Fortran: M = ND - I + 1, 1-based)
             let m = nd - 1 - i;
             y[m] = s2_final * csrr[iflag - 1];
-        }
-
-        if !computed_ok {
-            continue 'label30;
         }
 
         // ── Backward recurrence (decreasing order) for the remaining terms (Fortran lines 6966-7011) ──
