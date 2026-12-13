@@ -188,60 +188,47 @@ pub(crate) fn zuoik<T: BesselFloat>(
         let aphi2 = zabs(phi2);
         rcz = cz.re;
 
-        // Underflow test (Fortran lines 4141-4145)
-        if rcz < -elim {
-            // label 180: underflow this member
-            y[nn - 1] = czero;
-            nn -= 1;
-            nuf += 1;
-            if nn == 0 {
-                return Ok(nuf);
+        // Underflow test (Fortran lines 4141-4167): `true` goes to label 180
+        let underflow = 'test: {
+            if rcz < -elim {
+                break 'test true;
             }
-            continue;
-        }
-        if rcz > -alim {
+            if rcz > -alim {
+                break 'test false;
+            }
+
+            // Between -ELIM and -ALIM: refine (Fortran lines 4143-4145)
+            rcz = rcz + aphi2.ln();
+            if iform == 2 {
+                rcz = rcz - T::from_f64(0.25) * aarg2.ln() - aic;
+            }
+            if rcz <= -elim {
+                break 'test true;
+            }
+
+            // Refined check with ZUCHK (label 190, Fortran lines 4154-4168)
+            let ascle = T::from_f64(1.0e3) * T::MACH_TINY / tol;
+            let log_phi2 = phi2.ln();
+            cz.im = cz.im + log_phi2.im;
+            if iform == 2 {
+                // Fortran lines 4159-4161
+                cz.im = cz.im - T::from_f64(0.25) * arg2.arg();
+            }
+            // label 200 (Fortran lines 4163-4167)
+            let cz_check = exp_scaled(Complex::new(rcz, cz.im), one / tol);
+            zuchk(cz_check, ascle, tol)
+        };
+        if !underflow {
             // On scale, done
             return Ok(nuf);
         }
 
-        // Between -ELIM and -ALIM: refine (Fortran lines 4143-4145)
-        rcz = rcz + aphi2.ln();
-        if iform == 2 {
-            rcz = rcz - T::from_f64(0.25) * aarg2.ln() - aic;
+        // label 180: underflow this member
+        y[nn - 1] = czero;
+        nn -= 1;
+        nuf += 1;
+        if nn == 0 {
+            return Ok(nuf);
         }
-        if rcz <= -elim {
-            // label 180: underflow this member
-            y[nn - 1] = czero;
-            nn -= 1;
-            nuf += 1;
-            if nn == 0 {
-                return Ok(nuf);
-            }
-            continue;
-        }
-
-        // Refined check with ZUCHK (label 190, Fortran lines 4154-4168)
-        let ascle = T::from_f64(1.0e3) * T::MACH_TINY / tol;
-        let log_phi2 = phi2.ln();
-        cz.im = cz.im + log_phi2.im;
-        if iform == 2 {
-            // Fortran lines 4159-4161
-            cz.im = cz.im - T::from_f64(0.25) * arg2.arg();
-        }
-        // label 200 (Fortran lines 4163-4167)
-        let cz_check = exp_scaled(Complex::new(rcz, cz.im), one / tol);
-        if zuchk(cz_check, ascle, tol) {
-            // label 180: underflow this member
-            y[nn - 1] = czero;
-            nn -= 1;
-            nuf += 1;
-            if nn == 0 {
-                return Ok(nuf);
-            }
-            continue;
-        }
-
-        // On scale, done
-        return Ok(nuf);
     }
 }
