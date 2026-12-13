@@ -29,6 +29,10 @@
    cargo clippy --all-targets --no-default-features -- -D warnings
    cargo test
    cargo test --no-default-features
+   RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+   RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --no-default-features
+   cargo run --example basic
+   cargo run --example seq_into --no-default-features
    ```
 
 4. **Commit on `dev`**
