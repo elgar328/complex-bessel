@@ -103,15 +103,7 @@ pub(crate) fn zbesh<T: BesselFloat>(
                 zn_call = -zn;
             }
         }
-        let nw = zbunk(zn_call, fnu, scaling, mr, &mut y[..nn_eff], tol, elim, alim);
-        if nw < 0 {
-            return if nw == -1 {
-                Err(Error::Overflow)
-            } else {
-                Err(Error::ConvergenceFailure)
-            };
-        }
-        nz += nw as usize;
+        nz += zbunk(zn_call, fnu, scaling, mr, &mut y[..nn_eff], tol, elim, alim)?;
     } else {
         // ── Small-to-moderate order overflow checks (Fortran lines 232-249) ──
         if fn_val > one {
@@ -126,12 +118,9 @@ pub(crate) fn zbesh<T: BesselFloat>(
                     tol,
                     elim,
                     alim,
-                );
-                if nuf < 0 {
-                    return Err(Error::Overflow);
-                }
-                nz += nuf as usize;
-                nn_eff -= nuf as usize;
+                )?;
+                nz += nuf;
+                nn_eff -= nuf;
                 if nn_eff == 0 {
                     // Fortran zbsubs.f lines 249, 338-344:
                     // IF(NN.EQ.0) GO TO 140 → IF(ZNR.LT.0) GO TO 230 (IERR=2)

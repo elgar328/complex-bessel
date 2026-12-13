@@ -167,7 +167,7 @@ pub(crate) fn zairy<T: BesselFloat>(
     z: Complex<T>,
     id: AiryDerivative,
     kode: Scaling,
-) -> Result<(Complex<T>, i32, Accuracy), Error> {
+) -> Result<(Complex<T>, usize, Accuracy), Error> {
     let z = positive_zero_imag(z);
     let zero = T::zero();
     let one = T::one();
@@ -289,7 +289,7 @@ fn zairy_large_z<T: BesselFloat>(
     fid: T,
     tol: T,
     tth: T,
-) -> Result<(Complex<T>, i32, Accuracy), Error> {
+) -> Result<(Complex<T>, usize, Accuracy), Error> {
     let zero = T::zero();
     let one = T::one();
     let czero = Complex::new(zero, zero);
@@ -350,12 +350,12 @@ fn airy_k_term<T: BesselFloat>(
     kode: Scaling,
     right_half: bool,
     tol: T,
-) -> Result<(Complex<T>, i32), Error> {
+) -> Result<(Complex<T>, usize), Error> {
     let elim = T::elim();
     let alim = T::alim();
     let mut cy_buf = [Complex::new(T::zero(), T::zero())];
     let nz = if right_half {
-        zbknu(zta, fnu, kode, &mut cy_buf, tol, elim, alim)? as i32
+        zbknu(zta, fnu, kode, &mut cy_buf, tol, elim, alim)?
     } else {
         let mr: i32 = if z.im < T::zero() { -1 } else { 1 };
         // ZACAI's NN = -1 / -2 (Fortran label 280) come back as Err
@@ -374,9 +374,9 @@ fn zairy_form_result<T: BesselFloat>(
     id: AiryDerivative,
     iflag: i32,
     sfac: T,
-    nz: i32,
+    nz: usize,
     status: Accuracy,
-) -> Result<(Complex<T>, i32, Accuracy), Error> {
+) -> Result<(Complex<T>, usize, Accuracy), Error> {
     if iflag == 0 {
         // Normal case
         if id == AiryDerivative::Value {

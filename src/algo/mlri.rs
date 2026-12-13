@@ -6,19 +6,23 @@ use num_complex::Complex;
 
 use crate::algo::gamln::gamln;
 use crate::machine::BesselFloat;
-use crate::types::Scaling;
+use crate::types::{Error, Scaling};
 use crate::utils::{mul_add, mul_add_scalar, reciprocal_z, zabs};
 
 /// Miller algorithm for I Bessel function.
 ///
-/// Writes results into `y` and returns `nz` where nz = -2 indicates convergence failure.
+/// Writes results into `y`.
+///
+/// # Errors
+/// [`Error::ConvergenceFailure`] when the recurrence start index cannot be
+/// found (Fortran NZ = -2).
 pub(crate) fn zmlri<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
     kode: Scaling,
     y: &mut [Complex<T>],
     tol: T,
-) -> i32 {
+) -> Result<(), Error> {
     let zero = T::zero();
     let one = T::one();
     let czero = Complex::new(zero, zero);
@@ -27,7 +31,6 @@ pub(crate) fn zmlri<T: BesselFloat>(
     // Note: caller (zbinu) already zeroes the output buffer.
 
     let scle = T::MACH_TINY / tol;
-    let nz: i32 = 0;
     let az = zabs(z);
     // Safety: az (modulus) is finite and bounded
     let iaz = az.to_i32().unwrap();
@@ -62,7 +65,7 @@ pub(crate) fn zmlri<T: BesselFloat>(
     }
     if i_val == 0 {
         // Convergence failure (Fortran label 110)
-        return -2;
+        return Err(Error::ConvergenceFailure);
     }
 
     i_val += 1; // Fortran: I = I + 1 (line 3383)
@@ -101,7 +104,7 @@ pub(crate) fn zmlri<T: BesselFloat>(
         }
         if !found {
             // Convergence failure (Fortran label 110)
-            return -2;
+            return Err(Error::ConvergenceFailure);
         }
     }
 
@@ -189,5 +192,5 @@ pub(crate) fn zmlri<T: BesselFloat>(
         *y_item = *y_item * cnorm;
     }
 
-    nz
+    Ok(())
 }

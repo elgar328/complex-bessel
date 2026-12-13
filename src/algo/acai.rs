@@ -26,8 +26,8 @@ use crate::utils::{mul_add, zabs};
 /// Same formula as ZACON but with higher-order recurrence removed.
 /// FNU is 1/3 or 2/3, N is always 1.
 ///
-/// Returns the number of components set to zero by underflow (always ≥ 0);
-/// overflow and convergence failure are returned as `Err`.
+/// Returns the number of components set to zero by underflow; overflow and
+/// convergence failure are returned as `Err`.
 pub(crate) fn zacai<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -38,14 +38,14 @@ pub(crate) fn zacai<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> Result<i32, Error> {
+) -> Result<usize, Error> {
     let zero = T::zero();
     let one = T::one();
     let two = T::from_f64(2.0);
     let pi_t = T::from_f64(PI);
     let czero = Complex::new(zero, zero);
 
-    let mut nz: i32 = 0;
+    let mut nz: usize = 0;
     let n = y.len();
     y.fill(czero);
 
@@ -63,24 +63,10 @@ pub(crate) fn zacai<T: BesselFloat>(
         zseri(zn, fnu, kode, &mut i_buf, tol, elim, alim);
     } else if az >= rl {
         // Label 20: asymptotic expansion for large z (Fortran line 4718)
-        let nw = zasyi(zn, fnu, kode, &mut i_buf, rl, tol, elim, alim);
-        if nw < 0 {
-            return Err(if nw == -2 {
-                Error::ConvergenceFailure
-            } else {
-                Error::Overflow
-            });
-        }
+        zasyi(zn, fnu, kode, &mut i_buf, rl, tol, elim, alim)?;
     } else {
         // Label 30: Miller algorithm (Fortran line 4726)
-        let nw = zmlri(zn, fnu, kode, &mut i_buf, tol);
-        if nw < 0 {
-            return Err(if nw == -2 {
-                Error::ConvergenceFailure
-            } else {
-                Error::Overflow
-            });
-        }
+        zmlri(zn, fnu, kode, &mut i_buf, tol)?;
     }
 
     // Label 40: Analytic continuation (Fortran lines 4732-4777)

@@ -96,7 +96,7 @@ pub(crate) fn zacon<T: BesselFloat>(
         let s1s2_out = zs1s2(zn, c1, c2, ascle, alim, iuf);
         c1 = s1s2_out.s1;
         c2 = s1s2_out.s2;
-        nz += s1s2_out.nz as usize;
+        nz += s1s2_out.nz;
         iuf = s1s2_out.iuf;
     }
 
@@ -117,7 +117,7 @@ pub(crate) fn zacon<T: BesselFloat>(
         let s1s2_out = zs1s2(zn, c1, c2, ascle, alim, iuf);
         c1 = s1s2_out.s1;
         c2 = s1s2_out.s2;
-        nz += s1s2_out.nz as usize;
+        nz += s1s2_out.nz;
         sc2 = c1;
         iuf = s1s2_out.iuf;
     }
@@ -168,7 +168,7 @@ pub(crate) fn zacon<T: BesselFloat>(
             let s1s2_out = zs1s2(zn, c1, c2, ascle, alim, iuf);
             c1 = s1s2_out.s1;
             c2 = s1s2_out.s2;
-            nz += s1s2_out.nz as usize;
+            nz += s1s2_out.nz;
             sc1 = sc2;
             sc2 = c1;
             iuf = s1s2_out.iuf;

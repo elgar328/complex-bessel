@@ -16,7 +16,7 @@ use crate::algo::s1s2::zs1s2;
 use crate::algo::uchk::zuchk;
 use crate::algo::unhj::zunhj;
 use crate::machine::BesselFloat;
-use crate::types::{Scaling, SumOption};
+use crate::types::{Error, Scaling, SumOption};
 use crate::utils::{exp_scaled, mul_add, mul_neg_i, reciprocal_z, zabs};
 
 /// CR1 = (1, sqrt(3)) (Fortran line 6196-6197)
@@ -42,7 +42,11 @@ const CIPI: [f64; 4] = [0.0, -1.0, 0.0, 1.0];
 /// - `tol`, `elim`, `alim`: machine-derived thresholds
 ///
 /// # Returns
-/// `nz` where nz = -1 indicates overflow.
+/// `nz`, the number of members set to zero by underflow.
+///
+/// # Errors
+/// [`Error::Overflow`] (Fortran NZ = -1), also for Re z < 0 where the
+/// I function to be added would overflow.
 pub(crate) fn zunk2<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -52,7 +56,7 @@ pub(crate) fn zunk2<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> i32 {
+) -> Result<usize, Error> {
     let n = y.len();
     let zero = T::zero();
     let one = T::one();
@@ -66,7 +70,7 @@ pub(crate) fn zunk2<T: BesselFloat>(
 
     y.fill(czero);
     let mut kdflg: usize = 1;
-    let mut nz: i32 = 0;
+    let mut nz: usize = 0;
 
     // ── 3-level scaling (Fortran lines 6211-6221) ──
     let cscl = one / tol;
@@ -185,7 +189,7 @@ pub(crate) fn zunk2<T: BesselFloat>(
             // this member underflows, and so does the one before it if it
             // was not already zero
             if rs1 > zero || z.re < zero {
-                return -1;
+                return Err(Error::Overflow);
             }
             kdflg = 1;
             y[i] = czero;
@@ -261,11 +265,11 @@ pub(crate) fn zunk2<T: BesselFloat>(
             // Label 105: overflow (label 320) if RS1 > 0 or Re z < 0,
             // otherwise all members underflow
             if rs1 > zero || z.re < zero {
-                return -1;
+                return Err(Error::Overflow);
             }
-            nz = n as i32;
+            nz = n;
             y.fill(czero);
-            return nz;
+            return Ok(nz);
         }
 
         // Label 120: forward recurrence (Fortran lines 6407-6443)
@@ -304,7 +308,7 @@ pub(crate) fn zunk2<T: BesselFloat>(
 
     // ── Phase 3: Analytic continuation (Fortran lines 6444-6660) ──
     if mr == 0 {
-        return nz;
+        return Ok(nz);
     }
 
     nz = 0;
@@ -434,7 +438,7 @@ pub(crate) fn zunk2<T: BesselFloat>(
             // Label 280: overflow (label 320) if RS1 > 0, otherwise S2 = 0.
             // Fortran then negates S2I at label 250 for Im z <= 0, giving
             // (0, -0); the zero is kept as (+0, +0) here.
-            None if rs1 > zero => return -1,
+            None if rs1 > zero => return Err(Error::Overflow),
             None => czero,
         };
 
@@ -471,7 +475,7 @@ pub(crate) fn zunk2<T: BesselFloat>(
     // ── Backward recurrence for remaining I terms (Fortran lines 6604-6660) ──
     let il = n - k_exit;
     if il == 0 {
-        return nz;
+        return Ok(nz);
     }
 
     let mut s1 = cy[0];
@@ -518,5 +522,5 @@ pub(crate) fn zunk2<T: BesselFloat>(
         csr_rec = csrr[iflag - 1];
     }
 
-    nz
+    Ok(nz)
 }

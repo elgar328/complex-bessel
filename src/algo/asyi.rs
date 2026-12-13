@@ -10,15 +10,16 @@ use num_complex::Complex;
 
 use crate::algo::constants::PI;
 use crate::machine::BesselFloat;
-use crate::types::Scaling;
+use crate::types::{Error, Scaling};
 use crate::utils::{mul_add, mul_add_scalar, reciprocal_z, zabs, zdiv_by_norm};
 
 /// Asymptotic expansion of I Bessel function for large |z|.
 ///
-/// Writes the values to `y` and returns nz:
-/// - nz = 0: normal return
-/// - nz = -1: overflow on KODE=1
-/// - nz = -2: convergence failure
+/// Writes the values to `y`.
+///
+/// # Errors
+/// - [`Error::Overflow`]: exp(z) overflows on KODE=1 (Fortran NZ = -1)
+/// - [`Error::ConvergenceFailure`]: the series did not converge (Fortran NZ = -2)
 pub(crate) fn zasyi<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -28,7 +29,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> i32 {
+) -> Result<(), Error> {
     let zero = T::zero();
     let one = T::one();
     let eight = T::from_f64(8.0);
@@ -40,7 +41,6 @@ pub(crate) fn zasyi<T: BesselFloat>(
 
     let n = y.len();
     // Note: caller (zbinu) already zeroes the output buffer.
-    let nz: i32 = 0;
 
     let az = zabs(z);
     let arm = T::from_f64(1.0e3) * T::MACH_TINY;
@@ -60,7 +60,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
 
     if cz.re.abs() > elim {
         // Overflow (Fortran label 100, line 3972)
-        return -1;
+        return Err(Error::Overflow);
     }
 
     let dnu2 = dfnu0 + dfnu0;
@@ -134,7 +134,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
 
         if !converged {
             // Convergence failure (Fortran label 110, line 3975)
-            return -2;
+            return Err(Error::ConvergenceFailure);
         }
 
         // Label 50: combine CS1 and CS2 (Fortran lines 3931-3947)
@@ -154,7 +154,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
 
     // Backward recurrence (decreasing order) for the remaining terms (Fortran lines 3949-3970)
     if n <= 2 {
-        return nz;
+        return Ok(());
     }
 
     let mut k_idx: isize = n as isize - 3;
@@ -176,5 +176,5 @@ pub(crate) fn zasyi<T: BesselFloat>(
         }
     }
 
-    nz
+    Ok(())
 }

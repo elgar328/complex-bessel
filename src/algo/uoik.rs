@@ -14,16 +14,19 @@ use crate::algo::uchk::zuchk;
 use crate::algo::unhj::zunhj;
 use crate::algo::unik::zunik;
 use crate::machine::BesselFloat;
-use crate::types::{IkFlag, Scaling, SumOption};
+use crate::types::{Error, IkFlag, Scaling, SumOption};
 use crate::utils::{exp_scaled, zabs};
 
 /// Overflow/underflow pre-check using uniform asymptotic leading terms.
 ///
-/// Returns `nuf` where:
+/// Returns `nuf`, the number of trailing members set to zero:
 /// - `nuf = 0`: last member is on scale (no overflow/underflow detected)
-/// - `nuf = -1`: overflow would occur
 /// - `nuf > 0` (ikflg=1 only): last `nuf` Y values set to zero (underflow)
 /// - `nuf = n` (ikflg=2): all Y values set to zero (underflow)
+///
+/// # Errors
+/// [`Error::Overflow`] when the tested member would overflow (Fortran
+/// NUF = -1).
 ///
 /// # Parameters
 /// - `ikflg`: `IkFlag::I` for I function test, `IkFlag::K` for K function test
@@ -37,13 +40,13 @@ pub(crate) fn zuoik<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> i32 {
+) -> Result<usize, Error> {
     let zero = T::zero();
     let one = T::one();
     let czero = Complex::new(zero, zero);
     let n = y.len();
     y.fill(czero);
-    let mut nuf: i32 = 0;
+    let mut nuf: usize = 0;
     let mut nn = n;
 
     // AIC = ln(2*sqrt(pi)) (Fortran line 4017)
@@ -102,7 +105,7 @@ pub(crate) fn zuoik<T: BesselFloat>(
 
     // ── Overflow test (Fortran lines 4075-4080) ──
     if rcz > elim {
-        return -1; // label 210
+        return Err(Error::Overflow); // label 210
     }
     if rcz >= alim {
         // Between ALIM and ELIM: refine (Fortran lines 4077-4079)
@@ -111,7 +114,7 @@ pub(crate) fn zuoik<T: BesselFloat>(
             rcz = rcz - T::from_f64(0.25) * aarg.ln() - aic;
         }
         if rcz > elim {
-            return -1; // label 210
+            return Err(Error::Overflow); // label 210
         }
         // Falls through to label 130 (on scale)
     } else {
@@ -119,7 +122,7 @@ pub(crate) fn zuoik<T: BesselFloat>(
         if rcz < -elim {
             // Complete underflow (label 90)
             y[..nn].fill(czero);
-            return nn as i32;
+            return Ok(nn);
         }
         if rcz <= -alim {
             // Between -ELIM and -ALIM: refine (Fortran lines 4087-4089)
@@ -130,7 +133,7 @@ pub(crate) fn zuoik<T: BesselFloat>(
             if rcz <= -elim {
                 // Complete underflow (label 90)
                 y[..nn].fill(czero);
-                return nn as i32;
+                return Ok(nn);
             }
             // Refined check with ZUCHK (label 110, Fortran lines 4098-4112)
             let ascle = T::from_f64(1.0e3) * T::MACH_TINY / tol;
@@ -146,7 +149,7 @@ pub(crate) fn zuoik<T: BesselFloat>(
             if zuchk(cz_check, ascle, tol) {
                 // Underflow (label 90)
                 y[..nn].fill(czero);
-                return nn as i32;
+                return Ok(nn);
             }
         }
         // else: -ALIM < RCZ < ALIM → on scale (label 130)
@@ -154,10 +157,10 @@ pub(crate) fn zuoik<T: BesselFloat>(
 
     // ── Label 130: on scale (Fortran lines 4114-4115) ──
     if ikflg == IkFlag::K {
-        return nuf;
+        return Ok(nuf);
     }
     if n == 1 {
-        return nuf;
+        return Ok(nuf);
     }
 
     // ── I function per-member underflow chain (label 140, Fortran lines 4119-4168) ──
@@ -192,13 +195,13 @@ pub(crate) fn zuoik<T: BesselFloat>(
             nn -= 1;
             nuf += 1;
             if nn == 0 {
-                return nuf;
+                return Ok(nuf);
             }
             continue;
         }
         if rcz > -alim {
             // On scale, done
-            return nuf;
+            return Ok(nuf);
         }
 
         // Between -ELIM and -ALIM: refine (Fortran lines 4143-4145)
@@ -212,7 +215,7 @@ pub(crate) fn zuoik<T: BesselFloat>(
             nn -= 1;
             nuf += 1;
             if nn == 0 {
-                return nuf;
+                return Ok(nuf);
             }
             continue;
         }
@@ -233,12 +236,12 @@ pub(crate) fn zuoik<T: BesselFloat>(
             nn -= 1;
             nuf += 1;
             if nn == 0 {
-                return nuf;
+                return Ok(nuf);
             }
             continue;
         }
 
         // On scale, done
-        return nuf;
+        return Ok(nuf);
     }
 }

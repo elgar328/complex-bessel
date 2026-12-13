@@ -15,7 +15,7 @@ pub(crate) struct S1S2Output<T> {
     /// I-function component (possibly zeroed on underflow).
     pub s2: Complex<T>,
     /// Underflow flag: 1 if both s1 and s2 underflowed, 0 otherwise.
-    pub nz: i32,
+    pub nz: usize,
     /// Updated underflow counter.
     pub iuf: i32,
 }

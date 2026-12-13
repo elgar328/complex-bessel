@@ -85,15 +85,7 @@ pub(crate) fn zbesk<T: BesselFloat>(
         } else {
             1i32
         };
-        let nw = zbunk(z, fnu, scaling, mr, &mut y[..nn], tol, elim, alim);
-        if nw < 0 {
-            return if nw == -1 {
-                Err(Error::Overflow)
-            } else {
-                Err(Error::ConvergenceFailure)
-            };
-        }
-        nz += nw as usize;
+        nz += zbunk(z, fnu, scaling, mr, &mut y[..nn], tol, elim, alim)?;
         return Ok((nz, status));
     }
 
@@ -105,12 +97,9 @@ pub(crate) fn zbesk<T: BesselFloat>(
         if fn_val > T::from_f64(2.0) {
             // FN > 2: ZUOIK overflow/underflow pre-check (Fortran lines 89-95)
             // zuoik zeros the buffer; y[..nn] will be overwritten by actual computation later.
-            let nuf = zuoik(z, fnu, scaling, IkFlag::K, &mut y[..nn], tol, elim, alim);
-            if nuf < 0 {
-                return Err(Error::Overflow);
-            }
-            nz += nuf as usize;
-            nn -= nuf as usize;
+            let nuf = zuoik(z, fnu, scaling, IkFlag::K, &mut y[..nn], tol, elim, alim)?;
+            nz += nuf;
+            nn -= nuf;
             if nn == 0 {
                 // Fortran label 100: ZUOIK tests K at -z for Re(z) < 0; K(-z)
                 // underflowing means I(-z), and so the continuation, overflows

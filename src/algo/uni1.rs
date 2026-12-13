@@ -12,18 +12,17 @@ use crate::algo::uchk::zuchk;
 use crate::algo::unik::zunik;
 use crate::algo::uoik::zuoik;
 use crate::machine::BesselFloat;
-use crate::types::{IkFlag, Scaling, SumOption};
+use crate::types::{Error, IkFlag, Scaling, SumOption};
 use crate::utils::{exp_scaled, reciprocal_z, zabs};
 
-/// Output of ZUNI1.
+/// Output of ZUNI1, ZUNI2 and ZBUNI.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Uni1Output {
+pub(crate) struct UniOutput {
     /// Underflow count (number of zeroed trailing members).
-    /// -1 indicates overflow.
-    pub nz: i32,
-    /// If nonzero, remaining items (orders fnu to fnu+nlast-1) need a different method
-    /// because fnu+nlast-1 < fnul.
-    pub nlast: i32,
+    pub nz: usize,
+    /// If nonzero, the first `nlast` members (orders fnu to fnu+nlast-1) were
+    /// not computed and need a different method, because fnu+nlast-1 < fnul.
+    pub nlast: usize,
 }
 
 /// Compute I(fnu,z) via Region 1 uniform asymptotic expansion.
@@ -37,6 +36,9 @@ pub(crate) struct Uni1Output {
 /// - `y`: output slice for sequence members (length determines n)
 /// - `fnul`: large order threshold
 /// - `tol`, `elim`, `alim`: machine-derived thresholds
+///
+/// # Errors
+/// [`Error::Overflow`] (Fortran NZ = -1).
 pub(crate) fn zuni1<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -46,16 +48,15 @@ pub(crate) fn zuni1<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> Uni1Output {
+) -> Result<UniOutput, Error> {
     let n = y.len();
 
     let zero = T::zero();
     let one = T::one();
     let czero = Complex::new(zero, zero);
 
-    let mut nz: i32 = 0;
+    let mut nz: usize = 0;
     let mut nd = n;
-    let mut nlast: i32 = 0;
 
     // Initialize output slice to zero
     y.fill(czero);
@@ -85,12 +86,12 @@ pub(crate) fn zuni1<T: BesselFloat>(
     if rs1.abs() > elim {
         if rs1 > zero {
             // Overflow (label 120 → NZ=-1)
-            return Uni1Output { nz: -1, nlast: 0 };
+            return Err(Error::Overflow);
         }
         // All underflow (label 130 → set all to zero)
-        nz = n as i32;
+        nz = n;
         y.fill(czero);
-        return Uni1Output { nz, nlast: 0 };
+        return Ok(UniOutput { nz, nlast: 0 });
     }
 
     // ── Label 30: compute first min(2, nd) terms directly (Fortran lines 6908-6965) ──
@@ -154,29 +155,25 @@ pub(crate) fn zuni1<T: BesselFloat>(
                 // Label 110: overflow (label 120) if RS1 > 0, otherwise the
                 // member at order fnu + nd - 1 underflows (Fortran lines 7017-7035)
                 if rs1 > zero {
-                    return Uni1Output { nz: -1, nlast: 0 };
+                    return Err(Error::Overflow);
                 }
                 y[nd - 1] = czero;
                 nz += 1;
                 nd -= 1;
                 if nd == 0 {
-                    return Uni1Output { nz, nlast: 0 };
+                    return Ok(UniOutput { nz, nlast: 0 });
                 }
-                let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim);
-                if nuf < 0 {
-                    return Uni1Output { nz: -1, nlast: 0 };
-                }
-                nd -= nuf as usize;
+                let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim)?;
+                nd -= nuf;
                 nz += nuf;
                 if nd == 0 {
-                    return Uni1Output { nz, nlast: 0 };
+                    return Ok(UniOutput { nz, nlast: 0 });
                 }
                 let fn_check = fnu + T::from_f64((nd - 1) as f64);
                 if fn_check >= fnul {
                     continue 'label30; // retry with reduced nd
                 }
-                nlast = nd as i32;
-                return Uni1Output { nz, nlast };
+                return Ok(UniOutput { nz, nlast: nd });
             };
 
             // Store results (Fortran lines 6960-6964)
@@ -188,7 +185,7 @@ pub(crate) fn zuni1<T: BesselFloat>(
 
         // ── Backward recurrence (decreasing order) for the remaining terms (Fortran lines 6966-7011) ──
         if nd <= 2 {
-            return Uni1Output { nz, nlast };
+            return Ok(UniOutput { nz, nlast: 0 });
         }
 
         let rz = reciprocal_z(z);
@@ -239,6 +236,6 @@ pub(crate) fn zuni1<T: BesselFloat>(
             c1r = csrr[iflag - 1];
         }
 
-        return Uni1Output { nz, nlast };
+        return Ok(UniOutput { nz, nlast: 0 });
     }
 }

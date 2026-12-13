@@ -5,26 +5,20 @@
 //!
 //! # Return value convention
 //!
-//! The main routines (`zbknu`, `zbinu`, `zacon`, `zwrsk`) return
-//! `Result<usize, Error>` where the `usize` value (`nz`) is the number of
-//! output components set to zero due to underflow (`zacai` returns it as a
-//! non-negative `i32`). The upper-interface
-//! functions (`zbesj`, `zbesy`, etc.) translate these into the public
+//! Routines that can fail return `Result<_, Error>`: Fortran's negative
+//! `NZ`/`NW` sentinels become [`Error::Overflow`](crate::Error::Overflow)
+//! (-1) and [`Error::ConvergenceFailure`](crate::Error::ConvergenceFailure)
+//! (-2). On success they return `nz: usize`, the number of output components
+//! set to zero by underflow (`zuoik`: the number of trailing components it
+//! zeroed; `zuni1`/`zuni2`/`zbuni`: `UniOutput` with `nz` and `nlast`), or
+//! `()` when no component can underflow (`zasyi`, `zmlri`). The
+//! upper-interface functions (`zbesj`, `zbesy`, etc.) return the public
 //! `Result<(usize, Accuracy), Error>`.
 //!
-//! Lower-level routines (`zasyi`, `zmlri`, `zuoik`, `zbunk`, `zunk1`, `zunk2`,
-//! and the `nz` field of the `zuni1`/`zuni2`/`zbuni` outputs) keep the
-//! Fortran's signed `nz`:
-//! - `nz >= 0`: number of underflowed components
-//! - `nz == -1`: overflow detected
-//! - `nz == -2`: convergence failure
-//!
-//! `zseri` also returns a signed `nz`, but a negative value there means that
+//! One routine keeps a signed count: in `zseri` a negative `nz` means that
 //! `|nz|` trailing components underflowed while |z²/4| is too large for the
-//! series to finish the rest; `zbinu` computes the remaining components.
-//!
-//! The callers convert these sentinel values to the appropriate `Error`
-//! variant before they reach the public API.
+//! series to finish the rest, which `zbinu` then computes. `zkscl` cannot
+//! fail and returns a plain `usize`.
 //!
 //! # Clippy suppressions
 //!

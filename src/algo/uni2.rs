@@ -11,9 +11,10 @@ use num_complex::Complex;
 use crate::airy::scaled_airy_pair;
 use crate::algo::uchk::zuchk;
 use crate::algo::unhj::zunhj;
+use crate::algo::uni1::UniOutput;
 use crate::algo::uoik::zuoik;
 use crate::machine::BesselFloat;
-use crate::types::{IkFlag, Scaling, SumOption};
+use crate::types::{Error, IkFlag, Scaling, SumOption};
 use crate::utils::{exp_scaled, mul_add, mul_i, mul_neg_i, reciprocal_z, zabs};
 
 use crate::algo::constants::{AIC, HPI};
@@ -23,19 +24,12 @@ use crate::algo::constants::{AIC, HPI};
 const CIPR: [f64; 4] = [1.0, 0.0, -1.0, 0.0];
 const CIPI: [f64; 4] = [0.0, 1.0, 0.0, -1.0];
 
-/// Output of ZUNI2.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Uni2Output {
-    /// Underflow count (number of zeroed trailing members).
-    /// -1 indicates overflow.
-    pub nz: i32,
-    /// If nonzero, remaining items need a different method.
-    pub nlast: i32,
-}
-
 /// Compute I(fnu,z) via Region 2 uniform asymptotic expansion.
 ///
 /// Equivalent to Fortran ZUNI2 in TOMS 644 (zbsubs.f lines 7045-7312).
+///
+/// # Errors
+/// [`Error::Overflow`] (Fortran NZ = -1).
 pub(crate) fn zuni2<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -45,15 +39,14 @@ pub(crate) fn zuni2<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> Uni2Output {
+) -> Result<UniOutput, Error> {
     let zero = T::zero();
     let one = T::one();
     let czero = Complex::new(zero, zero);
 
     let n = y.len();
-    let mut nz: i32 = 0;
+    let mut nz: usize = 0;
     let mut nd = n;
-    let mut nlast: i32 = 0;
 
     y.fill(czero);
 
@@ -88,12 +81,12 @@ pub(crate) fn zuni2<T: BesselFloat>(
 
     if rs1.abs() > elim {
         if rs1 > zero {
-            return Uni2Output { nz: -1, nlast: 0 };
+            return Err(Error::Overflow);
         }
         // All underflow
-        nz = n as i32;
+        nz = n;
         y.fill(czero);
-        return Uni2Output { nz, nlast: 0 };
+        return Ok(UniOutput { nz, nlast: 0 });
     }
 
     // ── Label 40: main computation loop (Fortran lines 7145-7263) ──
@@ -167,29 +160,25 @@ pub(crate) fn zuni2<T: BesselFloat>(
                 // Label 120: overflow (label 140) if RS1 > 0, otherwise the
                 // member at order fnu + nd - 1 underflows (Fortran lines 7266-7297)
                 if rs1 > zero {
-                    return Uni2Output { nz: -1, nlast: 0 };
+                    return Err(Error::Overflow);
                 }
                 y[nd - 1] = czero;
                 nz += 1;
                 nd -= 1;
                 if nd == 0 {
-                    return Uni2Output { nz, nlast: 0 };
+                    return Ok(UniOutput { nz, nlast: 0 });
                 }
-                let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim);
-                if nuf < 0 {
-                    return Uni2Output { nz: -1, nlast: 0 };
-                }
-                nd -= nuf as usize;
+                let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim)?;
+                nd -= nuf;
                 nz += nuf;
                 if nd == 0 {
-                    return Uni2Output { nz, nlast: 0 };
+                    return Ok(UniOutput { nz, nlast: 0 });
                 }
                 let fn_check = fnu + T::from_f64((nd - 1) as f64);
                 if fn_check >= fnul {
                     continue 'label40; // retry with reduced nd
                 }
-                nlast = nd as i32;
-                return Uni2Output { nz, nlast };
+                return Ok(UniOutput { nz, nlast: nd });
             };
 
             // Conjugation for ZI <= 0 (Fortran line 7205)
@@ -215,7 +204,7 @@ pub(crate) fn zuni2<T: BesselFloat>(
 
         // ── Backward recurrence (decreasing order) for the remaining terms (Fortran lines 7218-7263) ──
         if nd <= 2 {
-            return Uni2Output { nz, nlast };
+            return Ok(UniOutput { nz, nlast: 0 });
         }
 
         let rz = reciprocal_z(z);
@@ -265,6 +254,6 @@ pub(crate) fn zuni2<T: BesselFloat>(
             c1r = csrr[iflag - 1];
         }
 
-        return Uni2Output { nz, nlast };
+        return Ok(UniOutput { nz, nlast: 0 });
     }
 }

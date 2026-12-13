@@ -95,29 +95,20 @@ fn dispatch_20<T: BesselFloat>(
     if az >= rl {
         if *dfnu <= one || az + az >= *dfnu * *dfnu {
             // Label 30: use asymptotic expansion
-            let nw = zasyi(z, fnu, kode, &mut cy[..*nn], rl, tol, elim, alim);
-            if nw < 0 {
-                return handle_error(nw);
-            }
+            zasyi(z, fnu, kode, &mut cy[..*nn], rl, tol, elim, alim)?;
             return Ok(*nz);
         }
     } else if *dfnu <= one {
         // Label 70: use Miller algorithm (series normalization)
-        let nw = zmlri(z, fnu, kode, &mut cy[..*nn], tol);
-        if nw < 0 {
-            return handle_error(nw);
-        }
+        zmlri(z, fnu, kode, &mut cy[..*nn], tol)?;
         return Ok(*nz);
     }
 
     // Label 50: overflow/underflow test on I sequence for Miller algorithm
     // (Fortran lines 4429-4437)
-    let nw = zuoik(z, fnu, kode, IkFlag::I, &mut cy[..*nn], tol, elim, alim);
-    if nw < 0 {
-        return handle_error(nw);
-    }
-    *nz += nw as usize;
-    *nn -= nw as usize;
+    let nw = zuoik(z, fnu, kode, IkFlag::I, &mut cy[..*nn], tol, elim, alim)?;
+    *nz += nw;
+    *nn -= nw;
     if *nn == 0 {
         return Ok(*nz);
     }
@@ -129,11 +120,8 @@ fn dispatch_20<T: BesselFloat>(
         // Safety: fnul and dfnu are finite f64-representable values
         let nui_f = (fnul - *dfnu).to_f64().unwrap() as i32 + 1;
         let nui = nui_f.max(0) as usize;
-        let result = zbuni(z, fnu, kode, &mut cy[..*nn], nui, fnul, tol, elim, alim);
-        if result.nz < 0 {
-            return handle_error(result.nz);
-        }
-        *nz += result.nz as usize;
+        let result = zbuni(z, fnu, kode, &mut cy[..*nn], nui, fnul, tol, elim, alim)?;
+        *nz += result.nz;
         if result.nlast == 0 {
             return Ok(*nz);
         }
@@ -146,17 +134,20 @@ fn dispatch_20<T: BesselFloat>(
         // Label 80: Miller algorithm normalized by Wronskian
         // Overflow test on K functions used in Wronskian (Fortran lines 4454-4456)
         let mut cw_buf = [czero; 2];
-        let nw = zuoik(z, fnu, kode, IkFlag::K, &mut cw_buf, tol, elim, alim);
-        if nw < 0 {
-            // All values underflow to zero (Fortran lines 4457-4462)
-            *nz = *nn;
-            for cy_item in cy.iter_mut().take(*nn) {
-                *cy_item = czero;
+        match zuoik(z, fnu, kode, IkFlag::K, &mut cw_buf, tol, elim, alim) {
+            // K overflows, so I underflows: all values are zero (Fortran
+            // lines 4457-4462)
+            Err(Error::Overflow) => {
+                *nz = *nn;
+                for cy_item in cy.iter_mut().take(*nn) {
+                    *cy_item = czero;
+                }
+                return Ok(*nz);
             }
-            return Ok(*nz);
-        }
-        if nw > 0 {
-            return handle_error(-1);
+            Err(e) => return Err(e),
+            // K underflows, so I overflows
+            Ok(nw) if nw > 0 => return Err(Error::Overflow),
+            Ok(_) => {}
         }
         // Call ZWRSK (Fortran lines 4465-4467)
         zwrsk(z, fnu, kode, &mut cy[..*nn], tol, elim, alim)?;
@@ -164,19 +155,6 @@ fn dispatch_20<T: BesselFloat>(
     }
 
     // Label 70: Miller algorithm normalized by series
-    let nw = zmlri(z, fnu, kode, &mut cy[..*nn], tol);
-    if nw < 0 {
-        return handle_error(nw);
-    }
+    zmlri(z, fnu, kode, &mut cy[..*nn], tol)?;
     Ok(*nz)
-}
-
-/// Map Fortran NW error codes to Error.
-#[inline]
-fn handle_error<T>(nw: i32) -> Result<T, Error> {
-    if nw == -2 {
-        Err(Error::ConvergenceFailure)
-    } else {
-        Err(Error::Overflow)
-    }
 }

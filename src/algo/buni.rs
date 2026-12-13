@@ -7,20 +7,11 @@
 
 use num_complex::Complex;
 
-use crate::algo::uni1::zuni1;
+use crate::algo::uni1::{UniOutput, zuni1};
 use crate::algo::uni2::zuni2;
 use crate::machine::BesselFloat;
-use crate::types::Scaling;
+use crate::types::{Error, Scaling};
 use crate::utils::{mul_add_scalar, reciprocal_z, zabs};
-
-/// Output metadata of ZBUNI (no Vec — results written into caller-provided slice).
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct BuniOutput {
-    /// Underflow count. -1 or -2 indicates overflow/convergence failure.
-    pub nz: i32,
-    /// If nonzero, remaining items need a different method.
-    pub nlast: usize,
-}
 
 /// Compute I(fnu,z) for large orders via uniform asymptotic expansion + backward recurrence.
 ///
@@ -34,6 +25,9 @@ pub(crate) struct BuniOutput {
 /// - `nui`: number of extra orders to boost
 /// - `fnul`: large-order threshold
 /// - `tol`, `elim`, `alim`: machine-derived thresholds
+///
+/// # Errors
+/// [`Error::Overflow`] from ZUNI1/ZUNI2 (Fortran NZ = -1).
 pub(crate) fn zbuni<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -44,14 +38,13 @@ pub(crate) fn zbuni<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> BuniOutput {
+) -> Result<UniOutput, Error> {
     let zero = T::zero();
     let one = T::one();
     let czero = Complex::new(zero, zero);
 
     let n = y.len();
     y.fill(czero);
-    let nz: i32 = 0;
 
     // Region select (Fortran lines 6687-6690)
     let ax = z.re.abs() * T::from_f64(1.7321);
@@ -60,21 +53,11 @@ pub(crate) fn zbuni<T: BesselFloat>(
 
     // ── NUI == 0: direct call (Fortran lines 6691, 6815-6835) ──
     if nui == 0 {
-        let (nw, nlast) = if iform == 1 {
-            let result = zuni1(z, fnu, kode, y, fnul, tol, elim, alim);
-            (result.nz, result.nlast as usize)
+        return if iform == 1 {
+            zuni1(z, fnu, kode, y, fnul, tol, elim, alim)
         } else {
-            let result = zuni2(z, fnu, kode, y, fnul, tol, elim, alim);
-            (result.nz, result.nlast as usize)
+            zuni2(z, fnu, kode, y, fnul, tol, elim, alim)
         };
-        if nw < 0 {
-            let nz_out = if nw == -2 { -2 } else { -1 };
-            return BuniOutput {
-                nz: nz_out,
-                nlast: 0,
-            };
-        }
-        return BuniOutput { nz: nw, nlast };
     }
 
     // ── NUI > 0: boost order and recur backward (Fortran lines 6692-6809) ──
@@ -87,21 +70,13 @@ pub(crate) fn zbuni<T: BesselFloat>(
     // NLAST of this call is nonzero only together with NW > 0, which returns
     // NLAST = N below (Fortran label 90), so it is not needed
     let nw = if iform == 1 {
-        zuni1(z, gnu, kode, &mut cy, fnul, tol, elim, alim).nz
+        zuni1(z, gnu, kode, &mut cy, fnul, tol, elim, alim)?.nz
     } else {
-        zuni2(z, gnu, kode, &mut cy, fnul, tol, elim, alim).nz
+        zuni2(z, gnu, kode, &mut cy, fnul, tol, elim, alim)?.nz
     };
-
-    if nw < 0 {
-        let nz_out = if nw == -2 { -2 } else { -1 };
-        return BuniOutput {
-            nz: nz_out,
-            nlast: 0,
-        };
-    }
     if nw != 0 {
         // NLAST = N (Fortran label 90)
-        return BuniOutput { nz: 0, nlast: n };
+        return Ok(UniOutput { nz: 0, nlast: n });
     }
 
     // ── Scale backward recurrence (Fortran lines 6714-6772) ──
@@ -155,7 +130,7 @@ pub(crate) fn zbuni<T: BesselFloat>(
     // Store Y(N) (Fortran line 6773)
     y[n - 1] = s2 * cscrr;
     if n == 1 {
-        return BuniOutput { nz, nlast: 0 };
+        return Ok(UniOutput { nz: 0, nlast: 0 });
     }
 
     // Backward recurrence for remaining N-1 orders (Fortran DO 40, lines 6779-6809)
@@ -189,5 +164,5 @@ pub(crate) fn zbuni<T: BesselFloat>(
         s2 = s2 * csclr;
     }
 
-    BuniOutput { nz, nlast: 0 }
+    Ok(UniOutput { nz: 0, nlast: 0 })
 }
