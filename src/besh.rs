@@ -17,7 +17,7 @@ use crate::algo::constants::HPI;
 use crate::algo::uoik::zuoik;
 use crate::machine::BesselFloat;
 use crate::types::{Accuracy, Error, HankelKind, IkFlag, Scaling};
-use crate::utils::{mul_i, mul_neg_i, zabs};
+use crate::utils::{check_args, mul_i, mul_neg_i, range_accuracy, range_limit, zabs};
 
 /// Compute H_{fnu+j}^(m)(z) for j = 0, 1, ..., n-1.
 ///
@@ -49,18 +49,8 @@ pub(crate) fn zbesh<T: BesselFloat>(
     let n = y.len();
 
     // ── Input validation (Fortran IERR=1, lines 176-183) ──
-    if n < 1 {
-        return Err(Error::InvalidInput);
-    }
-    if fnu < zero {
-        return Err(Error::InvalidInput);
-    }
+    check_args(z, fnu, n)?;
     if z == czero {
-        return Err(Error::InvalidInput);
-    }
-    // Reject non-finite inputs: NaN passes every ordered comparison below,
-    // then panics at to_i32() deep in the algorithm chain (e.g. zbknu).
-    if !z.re.is_finite() || !z.im.is_finite() || !fnu.is_finite() {
         return Err(Error::InvalidInput);
     }
 
@@ -88,16 +78,7 @@ pub(crate) fn zbesh<T: BesselFloat>(
 
     // ── Range check (Fortran lines 217-225) ──
     let az = zabs(z);
-    let aa_tol = T::from_f64(0.5) / tol;
-    let bb = T::from_f64(2147483647.0 * 0.5);
-    let aa = aa_tol.min(bb);
-
-    if az > aa || fn_val > aa {
-        return Err(Error::TotalPrecisionLoss);
-    }
-
-    let aa_sqrt = aa.sqrt();
-    let precision_warning = az > aa_sqrt || fn_val > aa_sqrt;
+    let status = range_accuracy(az.max(fn_val), range_limit())?;
 
     // ── Underflow limit (Fortran line 229-230) ──
     let ufl = T::MACH_TINY * T::from_f64(1.0e3);
@@ -158,11 +139,6 @@ pub(crate) fn zbesh<T: BesselFloat>(
                         return Err(Error::Overflow);
                     }
                     // All underflowed — y is already zeroed, return early
-                    let status = if precision_warning {
-                        Accuracy::Reduced
-                    } else {
-                        Accuracy::Normal
-                    };
                     return Ok((nz, status));
                 }
             }
@@ -248,12 +224,6 @@ pub(crate) fn zbesh<T: BesselFloat>(
             mul_neg_i(csgn)
         };
     }
-
-    let status = if precision_warning {
-        Accuracy::Reduced
-    } else {
-        Accuracy::Normal
-    };
 
     Ok((nz, status))
 }

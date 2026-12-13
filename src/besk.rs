@@ -12,7 +12,7 @@ use crate::algo::bunk::zbunk;
 use crate::algo::uoik::zuoik;
 use crate::machine::BesselFloat;
 use crate::types::{Accuracy, Error, IkFlag, Scaling};
-use crate::utils::zabs;
+use crate::utils::{check_args, range_accuracy, range_limit, zabs};
 
 /// Compute K_{ν+j}(z) for j = 0, 1, ..., n-1 into the provided slice.
 ///
@@ -46,18 +46,8 @@ pub(crate) fn zbesk<T: BesselFloat>(
     let czero = Complex::new(zero, zero);
 
     // ── Input validation (Fortran IERR=1) ──
-    if n < 1 {
-        return Err(Error::InvalidInput);
-    }
-    if fnu < zero {
-        return Err(Error::InvalidInput);
-    }
+    check_args(z, fnu, n)?;
     if z == czero {
-        return Err(Error::InvalidInput);
-    }
-    // Reject non-finite inputs: NaN passes every ordered comparison below,
-    // then panics at to_i32() deep in the algorithm chain (e.g. zbknu).
-    if !z.re.is_finite() || !z.im.is_finite() || !fnu.is_finite() {
         return Err(Error::InvalidInput);
     }
 
@@ -67,23 +57,11 @@ pub(crate) fn zbesk<T: BesselFloat>(
     let alim = T::alim();
     let fnul = T::fnul();
 
-    // AA = min(0.5/TOL, I1MACH(9)*0.5) — upper bound for range checks
-    // I1MACH(9) = largest machine integer = 2147483647 for 32-bit
-    let aa_tol = T::from_f64(0.5) / tol;
-    let bb = T::from_f64(2147483647.0 * 0.5);
-    let aa = aa_tol.min(bb);
-
     let az = zabs(z);
     let fn_val = fnu + T::from_f64(n as f64 - 1.0); // FN = FNU + N - 1
 
-    // ── Range check: total precision loss (IERR=4) ──
-    if az > aa || fn_val > aa {
-        return Err(Error::TotalPrecisionLoss);
-    }
-
-    // ── Range check: partial precision loss (IERR=3) ──
-    let aa_sqrt = aa.sqrt();
-    let precision_warning = az > aa_sqrt || fn_val > aa_sqrt;
+    // ── Range check: total (IERR=4) or partial (IERR=3) precision loss ──
+    let status = range_accuracy(az.max(fn_val), range_limit())?;
 
     // ── Underflow limit: |z| too small ──
     let ufl = T::MACH_TINY * T::from_f64(1.0e3);
@@ -116,11 +94,6 @@ pub(crate) fn zbesk<T: BesselFloat>(
             };
         }
         nz += nw as usize;
-        let status = if precision_warning {
-            Accuracy::Reduced
-        } else {
-            Accuracy::Normal
-        };
         return Ok((nz, status));
     }
 
@@ -146,11 +119,6 @@ pub(crate) fn zbesk<T: BesselFloat>(
                     return Err(Error::Overflow);
                 }
                 // All members underflowed; y is already zeroed by zuoik.
-                let status = if precision_warning {
-                    Accuracy::Reduced
-                } else {
-                    Accuracy::Normal
-                };
                 return Ok((nz, status));
             }
         } else if az <= tol {
@@ -178,12 +146,6 @@ pub(crate) fn zbesk<T: BesselFloat>(
         let nw = zacon(z, fnu, scaling, mr, &mut y[..nn], rl, fnul, tol, elim, alim)?;
         nz += nw;
     }
-
-    let status = if precision_warning {
-        Accuracy::Reduced
-    } else {
-        Accuracy::Normal
-    };
 
     Ok((nz, status))
 }

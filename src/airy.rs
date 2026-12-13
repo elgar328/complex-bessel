@@ -12,7 +12,7 @@ use crate::algo::binu::zbinu;
 use crate::algo::bknu::zbknu;
 use crate::machine::BesselFloat;
 use crate::types::{Accuracy, AiryDerivative, Error, Scaling};
-use crate::utils::{mul_add_scalar, zabs, zdiv};
+use crate::utils::{mul_add_scalar, range_accuracy, range_limit, zabs, zdiv};
 
 // ZAIRY constants (Fortran ZAIRY DATA, lines 1600-1603)
 use crate::algo::constants::{PI, TTH};
@@ -301,23 +301,8 @@ fn zairy_large_z<T: BesselFloat>(
     let alim = T::alim();
     let alaz = az.ln();
 
-    // Range test (Fortran lines 1724-1728)
-    let half = T::from_f64(0.5);
-    // AA = min(0.5/TOL, I1MACH(9)*0.5) with I1MACH(9) = 2^31 - 1, so the cap
-    // is 2^30 - 0.5 (Fortran ZAIRY lines 1724-1726 / ZBIRY lines 2116-2118)
-    let mut aa = (half / tol).min(T::from_f64(1073741823.5));
-    aa = aa.powf(tth);
-    if az > aa {
-        return Err(Error::TotalPrecisionLoss);
-    }
-    // IERR=3 precision warning (Fortran ZAIRY lines 1728-1729):
-    // |z| > sqrt(AA^(2/3)) means more than half of significant digits lost
-    let aa_sqrt = aa.sqrt();
-    let status = if az > aa_sqrt {
-        Accuracy::Reduced
-    } else {
-        Accuracy::Normal
-    };
+    // Range test against AA^(2/3) (Fortran lines 1724-1729)
+    let status = range_accuracy(az, range_limit::<T>().powf(tth))?;
 
     // ZTA = (2/3)*z*sqrt(z) with branch cut correction (Fortran lines 1731-1749)
     let (csq, zta) = airy_zta(z, tth);
@@ -516,7 +501,6 @@ fn zbiry_large_z<T: BesselFloat>(
     let one = T::one();
     let two = T::from_f64(2.0);
     let three = T::from_f64(3.0);
-    let half = T::from_f64(0.5);
 
     let fnu = (one + fid) / three;
 
@@ -526,22 +510,8 @@ fn zbiry_large_z<T: BesselFloat>(
     let rl = T::rl();
     let fnul = T::fnul();
 
-    // Range test (Fortran lines 2116-2122)
-    // AA = min(0.5/TOL, I1MACH(9)*0.5) with I1MACH(9) = 2^31 - 1, so the cap
-    // is 2^30 - 0.5 (Fortran ZAIRY lines 1724-1726 / ZBIRY lines 2116-2118)
-    let mut aa = (half / tol).min(T::from_f64(1073741823.5));
-    aa = aa.powf(tth);
-    if az > aa {
-        return Err(Error::TotalPrecisionLoss);
-    }
-    // IERR=3 precision warning (Fortran ZBIRY lines 2118-2119):
-    // |z| > sqrt(AA^(2/3)) means more than half of significant digits lost
-    let aa_sqrt = aa.sqrt();
-    let status = if az > aa_sqrt {
-        Accuracy::Reduced
-    } else {
-        Accuracy::Normal
-    };
+    // Range test against AA^(2/3) (Fortran lines 2116-2122)
+    let status = range_accuracy(az, range_limit::<T>().powf(tth))?;
 
     // ZTA = (2/3)*z*sqrt(z) with branch cut correction (Fortran lines 2123-2139)
     let (csq, mut zta) = airy_zta(z, tth);

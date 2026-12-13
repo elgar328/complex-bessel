@@ -8,7 +8,7 @@ use crate::algo::binu::zbinu;
 use crate::algo::constants::PI;
 use crate::machine::BesselFloat;
 use crate::types::{Accuracy, Error, Scaling};
-use crate::utils::zabs;
+use crate::utils::{check_args, range_accuracy, range_limit, zabs};
 
 /// Compute I_{fnu+j}(z) for j = 0, 1, ..., n-1.
 ///
@@ -27,17 +27,7 @@ pub(crate) fn zbesi<T: BesselFloat>(
     let n = y.len();
 
     // Input validation (Fortran IERR=1, lines 518-523)
-    if n < 1 {
-        return Err(Error::InvalidInput);
-    }
-    if fnu < zero {
-        return Err(Error::InvalidInput);
-    }
-    // Reject non-finite inputs: NaN passes every ordered comparison below,
-    // then panics at to_i32() deep in the algorithm chain (e.g. zmlri).
-    if !z.re.is_finite() || !z.im.is_finite() || !fnu.is_finite() {
-        return Err(Error::InvalidInput);
-    }
+    check_args(z, fnu, n)?;
 
     // Machine constants (Fortran lines 535-547)
     let tol = T::tol();
@@ -49,16 +39,7 @@ pub(crate) fn zbesi<T: BesselFloat>(
     // Range check (Fortran lines 551-560)
     let az = zabs(z);
     let fn_val = fnu + T::from_f64((n - 1) as f64);
-    let aa_tol = T::from_f64(0.5) / tol;
-    let bb = T::from_f64(2147483647.0 * 0.5);
-    let aa = aa_tol.min(bb);
-
-    if az > aa || fn_val > aa {
-        return Err(Error::TotalPrecisionLoss);
-    }
-
-    let aa_sqrt = aa.sqrt();
-    let precision_warning = az > aa_sqrt || fn_val > aa_sqrt;
+    let status = range_accuracy(az.max(fn_val), range_limit())?;
 
     // Compute in right half-plane, continue to left if needed
     // (Fortran lines 561-610)
@@ -82,12 +63,6 @@ pub(crate) fn zbesi<T: BesselFloat>(
 
     // Call ZBINU (Fortran lines 581-583)
     let nz = zbinu(zn, fnu, scaling, y, rl, fnul, tol, elim, alim)?;
-
-    let status = if precision_warning {
-        Accuracy::Reduced
-    } else {
-        Accuracy::Normal
-    };
 
     if z.re >= zero {
         // Right half-plane: done

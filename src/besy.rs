@@ -11,7 +11,9 @@ use crate::besi::zbesi;
 use crate::besk::zbesk;
 use crate::machine::BesselFloat;
 use crate::types::{Accuracy, Error, Scaling};
-use crate::utils::{Workspace, mul_i, mul_neg_i, with_workspace, zabs};
+use crate::utils::{
+    Workspace, check_args, mul_i, mul_neg_i, range_accuracy, range_limit, with_workspace, zabs,
+};
 
 /// The K term of scaled Y when 2|Im z| >= ELIM: `zv * exp(-tay)`.
 ///
@@ -70,42 +72,18 @@ pub(crate) fn zbesy_with<T: BesselFloat>(
     y.fill(czero);
 
     // Input validation (Fortran lines 1342-1348)
-    if n < 1 {
-        return Err(Error::InvalidInput);
-    }
-    if fnu < zero {
-        return Err(Error::InvalidInput);
-    }
+    check_args(z, fnu, n)?;
     if z == czero {
-        return Err(Error::InvalidInput);
-    }
-    // Reject non-finite inputs: NaN passes every ordered comparison below,
-    // then panics at to_i32() deep in the algorithm chain (e.g. zmlri).
-    if !z.re.is_finite() || !z.im.is_finite() || !fnu.is_finite() {
         return Err(Error::InvalidInput);
     }
 
     // Range check, as in the other upper interfaces. The delegates zbesi/zbesk
-    // repeat it, but fnu.to_i32() below must already be protected here.
+    // repeat it, but fnu.to_i32() below must already be protected here. They
+    // also hit the same partial-loss condition (|zn| == |z|), but their
+    // statuses are not returned, so the status is taken from here.
     let az = zabs(z);
     let fn_val = fnu + T::from_f64((n - 1) as f64);
-    let aa_tol = T::from_f64(0.5) / T::tol();
-    let bb = T::from_f64(2147483647.0 * 0.5);
-    let aa = aa_tol.min(bb);
-
-    if az > aa || fn_val > aa {
-        return Err(Error::TotalPrecisionLoss);
-    }
-
-    // Partial precision loss (Fortran IERR=3). The delegates zbesi/zbesk hit
-    // the same condition (|zn| == |z|), but their statuses are not returned,
-    // so compute it here like the other upper interfaces do.
-    let aa_sqrt = aa.sqrt();
-    let status = if az > aa_sqrt || fn_val > aa_sqrt {
-        Accuracy::Reduced
-    } else {
-        Accuracy::Normal
-    };
+    let status = range_accuracy(az.max(fn_val), range_limit())?;
 
     // Rotate argument: zn = (zz.im, -zz.re) where zz = z with Im >= 0
     // (Fortran lines 1349-1353)

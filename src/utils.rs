@@ -1,11 +1,13 @@
 //! Numeric helpers shared by the algorithm modules: overflow-safe complex
 //! absolute value (Amos ZABS) and division (Smith's algorithm, plus the
 //! Fortran ZDIV form used by `zasyi`), complex FMA, scaled exponential,
-//! `sinpi`/`cospi`, and the sequence workspace.
+//! `sinpi`/`cospi`, the sequence workspace, and the argument and range
+//! checks of the upper interfaces.
 
 use num_complex::Complex;
 
 use crate::machine::{BesselFloat, Sealed};
+use crate::types::{Accuracy, Error};
 
 /// Length of the stack workspace of the `_seq_into` functions (1 KB for f64).
 ///
@@ -289,6 +291,41 @@ pub(crate) fn cospi<T: BesselFloat>(x: T) -> T {
         ((r - one_half) * pi).sin()
     } else {
         ((two - r) * pi).cos()
+    }
+}
+
+/// Argument checks of the Bessel upper interfaces (Fortran IERR=1): n ≥ 1,
+/// ν ≥ 0, finite z and ν. K, H and Y also reject z = 0 themselves.
+///
+/// Non-finite values must not get further: NaN passes every ordered
+/// comparison, then panics at `to_i32()` deep in the algorithm chain.
+#[inline]
+pub(crate) fn check_args<T: BesselFloat>(z: Complex<T>, fnu: T, n: usize) -> Result<(), Error> {
+    if n < 1 || fnu < T::zero() || !z.re.is_finite() || !z.im.is_finite() || !fnu.is_finite() {
+        return Err(Error::InvalidInput);
+    }
+    Ok(())
+}
+
+/// Range limit AA = min(0.5/TOL, I1MACH(9)·0.5) of the upper interfaces, with
+/// I1MACH(9) = 2^31 − 1, so the cap is 2^30 − 0.5. The Airy functions test
+/// |z| against AA^(2/3).
+#[inline]
+pub(crate) fn range_limit<T: BesselFloat>() -> T {
+    (T::from_f64(0.5) / T::tol()).min(T::from_f64(1073741823.5))
+}
+
+/// Range test of the upper interfaces: `x` (|z|, or the larger of |z| and the
+/// highest order) above `aa` loses all significant digits (IERR=4), above
+/// sqrt(aa) more than half of them (IERR=3).
+#[inline]
+pub(crate) fn range_accuracy<T: BesselFloat>(x: T, aa: T) -> Result<Accuracy, Error> {
+    if x > aa {
+        Err(Error::TotalPrecisionLoss)
+    } else if x > aa.sqrt() {
+        Ok(Accuracy::Reduced)
+    } else {
+        Ok(Accuracy::Normal)
     }
 }
 
