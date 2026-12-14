@@ -63,3 +63,6 @@ jobs:
 
       - name: Test (default features)
         run: cargo test
+
+      - name: Test (no_std)
+        run: cargo test --no-default-features
