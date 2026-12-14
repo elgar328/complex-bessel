@@ -2678,11 +2678,14 @@ mod airy_identity_tests {
 
     #[test]
     fn airy_scaled_matches_unscaled_f64() {
-        // Observed up to ~1e-13 (r = 101); a wrong factor or branch gives O(1).
-        // r = 101 reaches |Re ζ| ≥ ALIM (from |z| ≈ 99.8), where ZAIRY and ZBIRY
-        // rescale by IFLAG; the floor keeps Ai there (≈ 1e-295).
+        // Observed up to ~1e-13; a wrong factor or branch gives O(1).
+        // Where |Re ζ| ≥ ALIM (from |z| ≈ 99.8), unscaled ZAIRY rescales by
+        // IFLAG and ZBIRY by SFAC. r = 101 reaches IFLAG = 2 on +x, kept by the
+        // floor (Ai ≈ 1e-295). IFLAG = 1 (Re ζ ≤ −ALIM) needs r = 106: at
+        // r = 101 only arg z = ±2π/3 qualifies, where Ai returns Overflow
+        // (Amos's underflow test on the K term).
         check_scaled::<f64>(
-            &[0.3, 0.9, 1.5, 5.0, 20.0, 60.0, 90.0, 101.0],
+            &[0.3, 0.9, 1.5, 5.0, 20.0, 60.0, 90.0, 101.0, 106.0],
             1e-300,
             1e-11,
         );
@@ -2690,8 +2693,10 @@ mod airy_identity_tests {
 
     #[test]
     fn airy_scaled_matches_unscaled_f32() {
-        // Observed up to ~8e-6.
-        check_scaled::<f32>(&[0.3, 0.9, 1.5, 5.0, 12.0, 20.0, 22.0], 1e-30, 1e-4);
+        // Observed up to ~1.2e-5.
+        // As in f64 with ALIM ≈ 63.8 (from |z| ≈ 20.9): r = 22 reaches IFLAG = 2,
+        // kept by the floor (Ai ≈ 1.7e-31, Ai′ ≈ 8e-31), r = 23 IFLAG = 1.
+        check_scaled::<f32>(&[0.3, 0.9, 1.5, 5.0, 12.0, 20.0, 22.0, 23.0], 1e-33, 1e-4);
     }
 
     /// DLMF 9.2.10–9.2.11 with ω = exp(2πi/3):
