@@ -62,7 +62,8 @@ pub(crate) fn zuni2<T: BesselFloat>(
     let zb = Complex::new(z.re, z.im.abs());
     let cidi = if z.im <= zero { one } else { -one };
 
-    // Safety: fnu is finite and < ~1e15 per upper-interface checks
+    // Safety: fnu is the caller's order (<= aa < i32::MAX per the upper-interface
+    // range check) or zbuni's gnu ≈ FNUL + 1
     let inu = fnu.to_i32().unwrap() as usize;
     let ang = T::from_f64(HPI) * (fnu - T::from_f64(inu as f64));
     let c2_base = Complex::new(ang.cos(), ang.sin());

@@ -35,7 +35,7 @@ pub(crate) fn zmlri<T: BesselFloat>(
     // Safety: az (modulus) is finite and bounded
     let iaz = az.to_i32().unwrap();
     // Safety: fnu + n - 1 <= aa < i32::MAX per the upper-interface range check,
-    // so inu + n - 1 below fits too
+    // so inu below fits too
     let ifnu = fnu.to_i32().unwrap();
     let inu = ifnu + n as i32 - 1;
     let at = T::from_f64(iaz as f64 + 1.0);

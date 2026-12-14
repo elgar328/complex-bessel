@@ -148,9 +148,10 @@ pub enum Error {
     InvalidInput,
     /// Overflow: |z| or the largest |order| too large, or |z| too small.
     ///
-    /// Below |z| ≈ 2·10⁻³⁰⁵ (f64) or 10⁻³⁵ (f32), K and H, Y except at negative
-    /// half-integer orders, and J and I at negative non-integer orders return
-    /// `Overflow` even where the value itself is finite (Amos's limit for K).
+    /// Below |z| ≈ 2·10⁻³⁰⁵ (f64) or 10⁻³⁵ (f32), K and H, Y unless every order
+    /// is a negative half-integer, and J and I if any order is a negative
+    /// non-integer return `Overflow` even where the value itself is finite
+    /// (Amos's limit for K).
     Overflow,
     /// |z| or the largest |order| too large for meaningful computation.
     TotalPrecisionLoss,

@@ -96,7 +96,8 @@ pub(crate) fn zbknu<T: BesselFloat>(
     let mut iflag = 0_i32;
     let rz = reciprocal_z(z);
 
-    // Safety: fnu + n - 1 <= aa < i32::MAX per the upper-interface range check
+    // Safety: fnu <= aa <= 2^30 - 1/2 per the upper-interface range check,
+    // so fnu + 1/2 fits too
     let inu = (fnu + half).floor().to_i32().unwrap();
     let dnu = fnu - T::from_f64(inu as f64);
     let dnu2 = if dnu.abs() > tol { dnu * dnu } else { zero };
