@@ -2646,12 +2646,15 @@ mod airy_identity_tests {
         for (name, unscaled, scaled) in pairs {
             for &r in radii {
                 for z in circle(r) {
-                    let Ok(u) = unscaled(to_t(z)) else { continue };
+                    let (ru, rs) = (unscaled(to_t(z)), scaled(to_t(z)));
+                    for v in [&ru, &rs].into_iter().flatten() {
+                        assert!(finite(*v), "{name}: z={z}: Ok({v:?})");
+                    }
+                    let Ok(u) = ru else { continue };
                     let u = to64(u);
-                    let s = to64(scaled(to_t(z)).unwrap_or_else(|e| {
+                    let s = to64(rs.unwrap_or_else(|e| {
                         panic!("{name}: z={z}: unscaled {u} but scaled failed with {e:?}")
                     }));
-                    assert!(finite(u) && finite(s), "{name}: z={z}: Ok({u}), Ok({s})");
                     if !(u.norm().is_finite() && u.norm() > floor && s.norm() > floor) {
                         continue;
                     }
@@ -2719,16 +2722,14 @@ mod airy_identity_tests {
         for (name, bi, ai, phase) in cases {
             for &r in radii {
                 for z in circle(r) {
-                    let (Ok(b), Ok(a1), Ok(a2)) =
-                        (bi(to_t(z)), ai(to_t(z * omega)), ai(to_t(z * omega.conj())))
-                    else {
+                    let rs = [bi(to_t(z)), ai(to_t(z * omega)), ai(to_t(z * omega.conj()))];
+                    for v in rs.iter().flatten() {
+                        assert!(finite(*v), "{name}: z={z}: Ok({v:?})");
+                    }
+                    let [Ok(b), Ok(a1), Ok(a2)] = rs else {
                         continue;
                     };
                     let b = to64(b);
-                    assert!(
-                        finite(b) && finite(a1) && finite(a2),
-                        "{name}: z={z}: Ok({b}), Ok({a1:?}), Ok({a2:?})"
-                    );
                     let t1 = Complex64::from_polar(1.0, phase) * to64(a1);
                     let t2 = Complex64::from_polar(1.0, -phase) * to64(a2);
                     let scale = b.norm() + t1.norm() + t2.norm();
@@ -2778,20 +2779,20 @@ mod airy_identity_tests {
             for &r in radii {
                 for z in circle(r) {
                     let zt = to_t::<T>(z);
-                    let (Ok(a), Ok(ap), Ok(b), Ok(bp)) = (
+                    let rs = [
                         airy_raw(zt, scaling),
                         airyprime_raw(zt, scaling),
                         biry_raw(zt, scaling),
                         biryprime_raw(zt, scaling),
-                    ) else {
+                    ];
+                    for v in rs.iter().flatten() {
+                        assert!(finite(v.value), "{scaling:?} z={z}: Ok({:?})", v.value);
+                    }
+                    let [Ok(a), Ok(ap), Ok(b), Ok(bp)] = rs else {
                         continue;
                     };
                     let (a, ap, b, bp) =
                         (to64(a.value), to64(ap.value), to64(b.value), to64(bp.value));
-                    assert!(
-                        [a, ap, b, bp].into_iter().all(finite),
-                        "{scaling:?} z={z}: Ok({a}), Ok({ap}), Ok({b}), Ok({bp})"
-                    );
                     let f = match scaling {
                         Scaling::Unscaled => Complex64::new(1.0, 0.0),
                         Scaling::Exponential => (zeta(z) - zeta(z).re.abs()).exp(),
