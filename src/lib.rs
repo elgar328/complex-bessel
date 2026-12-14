@@ -2678,14 +2678,20 @@ mod airy_identity_tests {
 
     #[test]
     fn airy_scaled_matches_unscaled_f64() {
-        // Observed up to ~6e-14 (r = 90); a wrong factor or branch gives O(1).
-        check_scaled::<f64>(&[0.3, 0.9, 1.5, 5.0, 20.0, 60.0, 90.0], 1e-280, 1e-11);
+        // Observed up to ~1e-13 (r = 101); a wrong factor or branch gives O(1).
+        // r = 101 reaches |Re ζ| ≥ ALIM (from |z| ≈ 99.8), where ZAIRY and ZBIRY
+        // rescale by IFLAG; the floor keeps Ai there (≈ 1e-295).
+        check_scaled::<f64>(
+            &[0.3, 0.9, 1.5, 5.0, 20.0, 60.0, 90.0, 101.0],
+            1e-300,
+            1e-11,
+        );
     }
 
     #[test]
     fn airy_scaled_matches_unscaled_f32() {
         // Observed up to ~8e-6.
-        check_scaled::<f32>(&[0.3, 0.9, 1.5, 5.0, 12.0, 20.0], 1e-30, 1e-4);
+        check_scaled::<f32>(&[0.3, 0.9, 1.5, 5.0, 12.0, 20.0, 22.0], 1e-30, 1e-4);
     }
 
     /// DLMF 9.2.10–9.2.11 with ω = exp(2πi/3):
@@ -2734,8 +2740,8 @@ mod airy_identity_tests {
 
     #[test]
     fn biry_matches_connection_formula_f64() {
-        // Observed up to ~1.5e-13; a sign or branch error in Bi gives O(1).
-        check_connection::<f64>(&[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0], 1e-11);
+        // Observed up to ~1.7e-13; a sign or branch error in Bi gives O(1).
+        check_connection::<f64>(&[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0, 101.0], 1e-11);
     }
 
     #[test]
@@ -2745,10 +2751,11 @@ mod airy_identity_tests {
     }
 
     /// Ai·Bi′ − Ai′·Bi = f/π with f = 1 (unscaled) or exp(ζ − |Re ζ|)
-    /// (scaled). For large |z| the two products are far larger than 1/π and
-    /// cancel, so the error is taken relative to their size: this pins the
-    /// derivatives to the values mainly at small |z|, while the connection
-    /// formula above checks Bi's branches at every radius.
+    /// (scaled). Where Re ζ < 0 the two products cancel to a W about
+    /// e^(−2|Re ζ|) times their size (unscaled: the products grow; scaled: W
+    /// shrinks), so the error is taken relative to that size: this pins the
+    /// derivatives to the values at small |z| and wherever Re ζ > 0, while the
+    /// connection formula above checks Bi's branches at every radius.
     fn check_wronskian<T: BesselFloat>(radii: &[f64], tol: f64) {
         for scaling in [Scaling::Unscaled, Scaling::Exponential] {
             let mut compared = 0;
@@ -2789,13 +2796,20 @@ mod airy_identity_tests {
     #[test]
     fn airy_wronskian_f64() {
         // Observed up to ~3e-14 (r = 8).
-        check_wronskian::<f64>(&[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0], 1e-12);
+        // r = 101 reaches the IFLAG rescaling (|Re ζ| ≥ ALIM); at r = 150, past
+        // the unscaled overflow limit (|z| ≈ 103), mostly the scaled form is
+        // compared.
+        check_wronskian::<f64>(
+            &[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0, 101.0, 150.0],
+            1e-12,
+        );
     }
 
     #[test]
     fn airy_wronskian_f32() {
-        // Observed up to ~1.2e-5.
-        check_wronskian::<f32>(&[0.3, 0.9, 1.5, 3.0, 8.0, 15.0, 22.0], 1e-4);
+        // Observed up to ~1.8e-5 (r = 30).
+        // r = 30 is past the unscaled overflow limit (|z| ≈ 24).
+        check_wronskian::<f32>(&[0.3, 0.9, 1.5, 3.0, 8.0, 15.0, 22.0, 30.0], 1e-4);
     }
 }
 
