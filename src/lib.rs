@@ -1756,6 +1756,25 @@ fn besseli_seq_impl<T: BesselFloat>(
     })
 }
 
+fn besselk_seq_impl<T: BesselFloat>(
+    nu: T,
+    z: Complex<T>,
+    scaling: Scaling,
+    out: &mut [Complex<T>],
+) -> Result<SeqInfo, Error> {
+    let info = if nu < T::zero() {
+        besselk_seq_neg(nu, z, scaling, out)?
+    } else {
+        let (underflow_count, status) = besk::zbesk(z, nu, scaling, out)?;
+        SeqInfo {
+            underflow_count,
+            status,
+        }
+    };
+    axis::fix_seq(axis::AxisFn::K, nu, z, scaling, out);
+    Ok(info)
+}
+
 fn hankel_seq_impl<T: BesselFloat>(
     kind: HankelKind,
     nu: T,
@@ -1959,17 +1978,7 @@ pub fn besselk_seq_into<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
 ) -> Result<SeqInfo, Error> {
-    let info = if nu < T::zero() {
-        besselk_seq_neg(nu, z, scaling, out)?
-    } else {
-        let (underflow_count, status) = besk::zbesk(z, nu, scaling, out)?;
-        SeqInfo {
-            underflow_count,
-            status,
-        }
-    };
-    axis::fix_seq(axis::AxisFn::K, nu, z, scaling, out);
-    Ok(info)
+    besselk_seq_impl(nu, z, scaling, out)
 }
 
 /// Compute H<sub>ν+j</sub><sup>(1)</sup>(z) for j = 0, 1, …, n−1 into `out`, where n = `out.len()`.
@@ -2258,7 +2267,7 @@ pub fn besselk_seq<T: BesselFloat>(
     scaling: Scaling,
     n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(nu, z, n, |out| besselk_seq_into(nu, z, scaling, out))
+    seq_helper(nu, z, n, |out| besselk_seq_impl(nu, z, scaling, out))
 }
 
 #[cfg(feature = "std")]
@@ -2302,7 +2311,9 @@ pub fn hankel1_seq<T: BesselFloat>(
     scaling: Scaling,
     n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(nu, z, n, |out| hankel1_seq_into(nu, z, scaling, out))
+    seq_helper(nu, z, n, |out| {
+        hankel_seq_impl(HankelKind::First, nu, z, scaling, out)
+    })
 }
 
 #[cfg(feature = "std")]
@@ -2346,7 +2357,9 @@ pub fn hankel2_seq<T: BesselFloat>(
     scaling: Scaling,
     n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(nu, z, n, |out| hankel2_seq_into(nu, z, scaling, out))
+    seq_helper(nu, z, n, |out| {
+        hankel_seq_impl(HankelKind::Second, nu, z, scaling, out)
+    })
 }
 
 // ── Tests for non-finite input rejection at the public API level ──
