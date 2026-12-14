@@ -164,7 +164,7 @@
 //!
 //! | Variant | Cause |
 //! |---------|-------|
-//! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 for K and H, for Y unless every order is a negative half-integer, and for J and I if any order is a negative non-integer; n = 0 (`_seq`) or empty `out` (`_seq_into`) |
+//! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 where a requested value is infinite; n = 0 or empty `out` |
 //! | [`Overflow`](Error::Overflow) | \|z\| or the largest \|order\| too large (or \|z\| too small) for a finite result |
 //! | [`TotalPrecisionLoss`](Error::TotalPrecisionLoss) | \|z\| or the largest \|order\| too large for meaningful computation |
 //! | [`ConvergenceFailure`](Error::ConvergenceFailure) | internal algorithm did not converge |

@@ -105,7 +105,7 @@ All functions return `Result<_, Error>`. The four error variants are:
 
 | Variant | Cause |
 |---------|-------|
-| `InvalidInput` | non-finite z or ν; z = 0 for K and H, for Y unless every order is a negative half-integer, and for J and I if any order is a negative non-integer; n = 0 (`_seq`) or empty `out` (`_seq_into`) |
+| `InvalidInput` | non-finite z or ν; z = 0 where a requested value is infinite; n = 0 or empty `out` |
 | `Overflow` | \|z\| or the largest \|order\| too large (or \|z\| too small) for a finite result |
 | `TotalPrecisionLoss` | \|z\| or the largest \|order\| too large for meaningful computation |
 | `ConvergenceFailure` | internal algorithm did not converge |
@@ -127,7 +127,7 @@ instead of the platform library.
 - **Scaled Y at large |Im z|** — Amos's ZBESY drops a dominant term as an underflow (large ν, |Im z| > ~350); complex-bessel keeps it.
 - **No spurious overflow in K and H** — double-precision ZUOIK reports `Overflow` for representable values near 1e300; complex-bessel follows the single-precision CUOIK test.
 - **Complex division** — Smith's algorithm instead of ZDIV, for better f32 accuracy.
-- **Airy limit in uniform expansions** — at |z| ≈ 7e8–1e9 and large ν, ZUNI2/ZUNK2 use an undefined result when the Airy argument exceeds its range limit; complex-bessel still evaluates the Airy function beyond that limit.
+- **Airy limit in uniform expansions** — at |z| ≈ 7e8–1e9 and large ν, ZUNI2/ZUNK2 use an undefined result when the Airy argument is out of range; complex-bessel computes the Airy value anyway.
 - **Small components on the axes** — where a value combines two real functions of very different size (e.g. H = J + iY on the real axis), Amos's small component can lose all its digits; complex-bessel recomputes it from the real functions.
 - **Phase of scaled K and H** — in the analytic continuation, Amos's ZS1S2 rounds the phase of exp(−2i Im z), a relative error up to ε·|z|; complex-bessel applies this factor separately, keeping the phase exact.
 
