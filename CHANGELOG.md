@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
 ### Added
 
 - `Complex` is re-exported from num-complex, so `use complex_bessel::*;` is
@@ -305,7 +307,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Provide sequence computation (`_seq` variants) for consecutive orders.
 - Support `no_std` with 3-tier feature flags (`no_std` / `alloc` / `std`).
 
-[Unreleased]: https://github.com/elgar328/complex-bessel/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/elgar328/complex-bessel/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/elgar328/complex-bessel/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/elgar328/complex-bessel/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/elgar328/complex-bessel/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/elgar328/complex-bessel/compare/v0.3.0...v0.4.0
