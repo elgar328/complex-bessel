@@ -295,3 +295,69 @@ pub struct NonExhaustiveDoctests;
 /// ```
 #[cfg(all(doctest, feature = "std"))]
 pub struct NonExhaustiveStdDoctests;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use core::fmt::Write;
+
+    /// Fixed-size text buffer, so the test also runs without an allocator.
+    struct Buf {
+        bytes: [u8; 128],
+        len: usize,
+    }
+
+    impl Buf {
+        fn text(&self) -> &str {
+            core::str::from_utf8(&self.bytes[..self.len]).unwrap()
+        }
+    }
+
+    impl Write for Buf {
+        fn write_str(&mut self, s: &str) -> fmt::Result {
+            let end = self.len + s.len();
+            let dst = self.bytes.get_mut(self.len..end).ok_or(fmt::Error)?;
+            dst.copy_from_slice(s.as_bytes());
+            self.len = end;
+            Ok(())
+        }
+    }
+
+    /// Position in `ALL`; a new variant fails to compile here until it is
+    /// added to `ALL`.
+    fn index(e: Error) -> usize {
+        match e {
+            Error::InvalidInput => 0,
+            Error::Overflow => 1,
+            Error::TotalPrecisionLoss => 2,
+            Error::ConvergenceFailure => 3,
+        }
+    }
+
+    const ALL: [Error; 4] = [
+        Error::InvalidInput,
+        Error::Overflow,
+        Error::TotalPrecisionLoss,
+        Error::ConvergenceFailure,
+    ];
+
+    #[test]
+    fn error_messages_are_nonempty_and_distinct() {
+        let mut bufs: [Buf; 4] = core::array::from_fn(|_| Buf {
+            bytes: [0; 128],
+            len: 0,
+        });
+        for (i, (e, buf)) in ALL.into_iter().zip(&mut bufs).enumerate() {
+            assert_eq!(index(e), i);
+            write!(buf, "{e}").unwrap();
+            assert!(buf.len > 0, "{e:?}: empty message");
+            let err: &dyn core::error::Error = &e;
+            assert!(err.source().is_none(), "{e:?}");
+        }
+        for (i, a) in bufs.iter().enumerate() {
+            for b in &bufs[i + 1..] {
+                assert_ne!(a.text(), b.text());
+            }
+        }
+    }
+}
