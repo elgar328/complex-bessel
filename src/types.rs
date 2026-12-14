@@ -144,11 +144,15 @@ pub(crate) enum AiryDerivative {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Error {
-    /// Invalid input (e.g., non-finite z or ν, z=0 for K, H, Y (except at
-    /// negative half-integer orders), and J, I of negative non-integer order,
-    /// n = 0 or an empty `out` in sequence functions).
+    /// Invalid input: non-finite z or ν; z = 0 for K and H, for Y unless
+    /// every order is a negative half-integer, and for J and I if any order is
+    /// a negative non-integer; n = 0 or an empty `out` in sequence functions.
     InvalidInput,
     /// Overflow: |z| or the largest |order| too large, or |z| too small.
+    ///
+    /// Below |z| ≈ 2·10⁻³⁰⁵ (f64) or 10⁻³⁵ (f32), K and H, Y except at negative
+    /// half-integer orders, and J and I at negative non-integer orders return
+    /// `Overflow` even where the value itself is finite (Amos's limit for K).
     Overflow,
     /// |z| or the largest |order| too large for meaningful computation.
     TotalPrecisionLoss,

@@ -55,8 +55,8 @@
 //! Each `_scaled` variant multiplies the result by an exponential factor that
 //! cancels the asymptotic growth (or decay), keeping values in a representable
 //! floating-point range. The exact factor is listed in the "Scaled variant
-//! returns" column above. Use scaled functions whenever |z| or |Im(z)| is
-//! large enough that the unscaled result would overflow or underflow.
+//! returns" column above. Use scaled functions whenever the unscaled result
+//! would overflow or underflow.
 //!
 //! The unscaled values leave the floating-point range once |Re(z)| (I, K) or
 //! |Im(z)| (J, Y, H) exceeds about 700 for f64 or about 80 for f32, and the
@@ -164,7 +164,7 @@
 //!
 //! | Variant | Cause |
 //! |---------|-------|
-//! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 for K, H, Y (except at negative half-integer orders) and for J, I of negative non-integer order; n = 0 (`_seq`) or empty `out` (`_seq_into`) |
+//! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 for K and H, for Y unless every order is a negative half-integer, and for J and I if any order is a negative non-integer; n = 0 (`_seq`) or empty `out` (`_seq_into`) |
 //! | [`Overflow`](Error::Overflow) | \|z\| or the largest \|order\| too large (or \|z\| too small) for a finite result |
 //! | [`TotalPrecisionLoss`](Error::TotalPrecisionLoss) | \|z\| or the largest \|order\| too large for meaningful computation |
 //! | [`ConvergenceFailure`](Error::ConvergenceFailure) | internal algorithm did not converge |
@@ -557,7 +557,7 @@ fn hankel_internal<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -588,7 +588,7 @@ pub fn besselj<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 (except at negative half-integer ν, where Y_ν(0) = 0).
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -618,7 +618,7 @@ pub fn bessely<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -646,7 +646,7 @@ pub fn besseli<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -677,7 +677,7 @@ pub fn besselk<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -708,7 +708,7 @@ pub fn hankel1<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -852,7 +852,7 @@ pub fn biryprime<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -882,7 +882,7 @@ pub fn besselj_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 (except at negative half-integer ν, where Y_ν(0) = 0).
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -912,7 +912,7 @@ pub fn bessely_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -944,7 +944,7 @@ pub fn besseli_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -974,7 +974,7 @@ pub fn besselk_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -1004,7 +1004,7 @@ pub fn hankel1_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
@@ -1812,7 +1812,7 @@ fn hankel_seq_impl<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besselj_seq_into<T: BesselFloat>(
@@ -1861,7 +1861,7 @@ pub fn besselj_seq_into<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0 (unless every order is a negative half-integer, where Y_ν(0) = 0).
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn bessely_seq_into<T: BesselFloat>(
@@ -1909,7 +1909,7 @@ pub fn bessely_seq_into<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besseli_seq_into<T: BesselFloat>(
@@ -1950,7 +1950,7 @@ pub fn besseli_seq_into<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besselk_seq_into<T: BesselFloat>(
@@ -2001,7 +2001,7 @@ pub fn besselk_seq_into<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn hankel1_seq_into<T: BesselFloat>(
@@ -2042,7 +2042,7 @@ pub fn hankel1_seq_into<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn hankel2_seq_into<T: BesselFloat>(
@@ -2113,7 +2113,7 @@ fn seq_helper<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besselj_seq<T: BesselFloat>(
@@ -2161,7 +2161,7 @@ pub fn besselj_seq<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0 (unless every order is a negative half-integer, where Y_ν(0) = 0).
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn bessely_seq<T: BesselFloat>(
@@ -2209,7 +2209,7 @@ pub fn bessely_seq<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besseli_seq<T: BesselFloat>(
@@ -2257,7 +2257,7 @@ pub fn besseli_seq<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besselk_seq<T: BesselFloat>(
@@ -2303,7 +2303,7 @@ pub fn besselk_seq<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn hankel1_seq<T: BesselFloat>(
@@ -2349,7 +2349,7 @@ pub fn hankel1_seq<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
 /// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn hankel2_seq<T: BesselFloat>(
