@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without a breaking release. A `match` on `Error` or `Accuracy` needs a `_`
   arm, and the result structs can no longer be built with a struct literal or
   destructured without `..`; reading their fields is unchanged.
+- `AiryResult` and `BesselResult` no longer require `T: BesselFloat` in their
+  definitions, so generic code that only stores or passes them needs no
+  bound.
 - Values at large orders (ν above about 86 for f64, 34 for f32) are faster to
   compute where Amos's region-2 uniform asymptotic expansion is used (I and K
   near the imaginary axis; J, Y, and H near the real axis): about 5% in

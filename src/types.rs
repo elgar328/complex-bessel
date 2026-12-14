@@ -6,8 +6,6 @@ use core::fmt;
 
 use num_complex::Complex;
 
-use crate::machine::BesselFloat;
-
 /// Status of the computation result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -30,7 +28,7 @@ pub enum Accuracy {
 /// this type; they return only the computed value and discard the status.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
-pub struct AiryResult<T: BesselFloat> {
+pub struct AiryResult<T> {
     /// Computed function value.
     pub value: Complex<T>,
     /// Accuracy of the computation result.
@@ -62,7 +60,7 @@ pub struct SeqInfo {
 #[cfg(feature = "std")]
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
-pub struct BesselResult<T: BesselFloat> {
+pub struct BesselResult<T> {
     /// Computed function values for orders ν, ν+1, ..., ν+n-1.
     pub values: Vec<Complex<T>>,
     /// Number of components set to zero due to underflow.
