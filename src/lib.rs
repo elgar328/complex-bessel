@@ -4494,6 +4494,153 @@ mod seq_tests {
         check::<f32>(3.0e3);
     }
 
+    // ── Range thresholds ──
+    //
+    // The documented rule: with x the larger of |z| and the largest |order|,
+    // a result is `Reduced` once x exceeds sqrt(AA) and `TotalPrecisionLoss`
+    // once x exceeds AA (AA = range_limit). The Airy functions apply the same
+    // rule to |z| with AA^(2/3).
+
+    #[test]
+    fn range_limit_matches_the_documented_values() {
+        // Docs: TotalPrecisionLoss "roughly > 10⁹ for f64, > 4·10⁶ for f32",
+        // Reduced above ~32768 / ~2048. Pinning AA here keeps the threshold
+        // tests below from following a changed constant.
+        assert_eq!(crate::utils::range_limit::<f64>(), 1073741823.5);
+        assert_eq!(crate::utils::range_limit::<f32>(), 4194304.0);
+    }
+
+    /// Every `Ok` must carry the status the rule predicts, with the order or
+    /// |z| just above or below sqrt(AA) and the other well below it, and each
+    /// function must succeed somewhere on the circle (Y, K, and H overflow at
+    /// most angles once the order exceeds |z|).
+    #[test]
+    fn seq_status_follows_largest_of_z_and_order() {
+        fn check<T: BesselFloat>() {
+            let s = crate::utils::range_limit::<T>().to_f64().unwrap().sqrt();
+            let specs = |frac: f64| {
+                let (hi, lo) = (s.ceil() + 1.0 + frac, s.floor() - 1.0 + frac);
+                [
+                    // order alone: single orders, then sequences whose last
+                    // (ν ≥ 0) or first (ν < 0) member crosses
+                    (hi, 1, 0.93 * s, true),
+                    (lo, 1, 0.93 * s, false),
+                    (-hi, 1, 0.93 * s, true),
+                    (-lo, 1, 0.93 * s, false),
+                    (hi - 3.0, 4, 0.93 * s, true),
+                    (lo - 3.0, 4, 0.93 * s, false),
+                    (-hi, 4, 0.93 * s, true),
+                    (-lo, 4, 0.93 * s, false),
+                    // |z| alone
+                    (frac, 3, 1.001 * s, true),
+                    (frac, 3, 0.999 * s, false),
+                    (-frac - 1.0, 3, 1.001 * s, true),
+                    (-frac - 1.0, 3, 0.999 * s, false),
+                ]
+            };
+            for (nu, n, r, reduced) in [0.0, 0.3, 0.5].into_iter().flat_map(specs) {
+                let expected = if reduced {
+                    Accuracy::Reduced
+                } else {
+                    Accuracy::Normal
+                };
+                for (name, seq, _, _) in seq_fns::<T>() {
+                    let mut oks = 0;
+                    for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                        for k in 0..12 {
+                            let th = core::f64::consts::FRAC_PI_6 * f64::from(k);
+                            let z =
+                                Complex::new(T::from_f64(r * th.cos()), T::from_f64(r * th.sin()));
+                            let mut out = zeros::<T>();
+                            if let Ok(info) = seq(T::from_f64(nu), z, scaling, &mut out[..n]) {
+                                assert_eq!(
+                                    info.status, expected,
+                                    "{name} ν={nu} n={n} |z|={r} θ={th} {scaling:?}"
+                                );
+                                oks += 1;
+                            }
+                        }
+                    }
+                    assert!(oks > 0, "{name} ν={nu} n={n} |z|={r}: no Ok result");
+                }
+            }
+        }
+        check::<f64>();
+        check::<f32>();
+    }
+
+    #[test]
+    fn range_limit_gives_total_precision_loss() {
+        fn check<T: BesselFloat>() {
+            let aa = crate::utils::range_limit::<T>().to_f64().unwrap();
+            let unit = Complex::new(T::from_f64(0.6), T::from_f64(0.8));
+            let (above, below) = (1.0 + 1e-6, 1.0 - 1e-6);
+            let tpl = Err(Error::TotalPrecisionLoss);
+            for (name, seq, _, _) in seq_fns::<T>() {
+                let mut out = zeros::<T>();
+                for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                    let mut run =
+                        |nu: f64, z: Complex<T>| seq(T::from_f64(nu), z, scaling, &mut out[..1]);
+                    for sign in [1.0, -1.0] {
+                        assert_eq!(run(sign * aa * above, unit), tpl, "{name} ν above AA");
+                        assert_ne!(run(sign * aa * below, unit), tpl, "{name} ν below AA");
+                    }
+                    let far = |f: f64| unit * T::from_f64(aa * f);
+                    assert_eq!(run(0.3, far(above)), tpl, "{name} |z| above AA");
+                    assert_ne!(run(0.3, far(below)), tpl, "{name} |z| below AA");
+                }
+            }
+        }
+        check::<f64>();
+        check::<f32>();
+    }
+
+    #[test]
+    fn airy_status_follows_z() {
+        type RawFn<T> = fn(Complex<T>, Scaling) -> Result<AiryResult<T>, Error>;
+        fn check<T: BesselFloat>() {
+            let aa = crate::utils::range_limit::<T>()
+                .to_f64()
+                .unwrap()
+                .powf(2.0 / 3.0);
+            let fns: [(&str, RawFn<T>); 4] = [
+                ("Ai", airy_raw),
+                ("Ai'", airyprime_raw),
+                ("Bi", biry_raw),
+                ("Bi'", biryprime_raw),
+            ];
+            let at = |r: f64, k: i32| {
+                let th = core::f64::consts::FRAC_PI_6 * f64::from(k);
+                Complex::new(T::from_f64(r * th.cos()), T::from_f64(r * th.sin()))
+            };
+            for (name, f) in fns {
+                for (r, expected) in [
+                    (1.001 * aa.sqrt(), Accuracy::Reduced),
+                    (0.999 * aa.sqrt(), Accuracy::Normal),
+                ] {
+                    let mut oks = 0;
+                    for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                        for k in 0..12 {
+                            if let Ok(v) = f(at(r, k), scaling) {
+                                assert_eq!(v.status, expected, "{name} |z|={r} k={k} {scaling:?}");
+                                oks += 1;
+                            }
+                        }
+                    }
+                    assert!(oks > 0, "{name} |z|={r}: no Ok result");
+                }
+                for k in 0..12 {
+                    let tpl = Err(Error::TotalPrecisionLoss);
+                    let s = Scaling::Exponential;
+                    assert_eq!(f(at(aa * (1.0 + 1e-6), k), s), tpl, "{name} k={k} above");
+                    assert_ne!(f(at(aa * (1.0 - 1e-6), k), s), tpl, "{name} k={k} below");
+                }
+            }
+        }
+        check::<f64>();
+        check::<f32>();
+    }
+
     // ── Edge: empty output ──
 
     #[test]
