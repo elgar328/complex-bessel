@@ -2464,6 +2464,13 @@ mod non_finite_tests {
 // (2|Im z| above ELIM for Y, large orders), which a value comparison at
 // moderate arguments does not.
 
+/// Both components finite. Tests assert this for every `Ok` value they see,
+/// before filters on the norm (which can overflow for finite components).
+#[cfg(test)]
+fn finite<T: BesselFloat>(v: Complex<T>) -> bool {
+    v.re.is_finite() && v.im.is_finite()
+}
+
 #[cfg(test)]
 mod scaling_tests {
     use super::*;
@@ -2517,7 +2524,11 @@ mod scaling_tests {
                             -core::f64::consts::PI + core::f64::consts::FRAC_PI_6 * f64::from(k);
                         let z = Complex::from_polar(T::from_f64(r), T::from_f64(th));
                         let nu_t = T::from_f64(nu);
-                        let (u, s) = match (unscaled(nu_t, z), scaled(nu_t, z)) {
+                        let (ru, rs) = (unscaled(nu_t, z), scaled(nu_t, z));
+                        for v in [&ru, &rs].into_iter().flatten() {
+                            assert!(finite(*v), "{name}: nu={nu}, z={z:?}: Ok({v:?})");
+                        }
+                        let (u, s) = match (ru, rs) {
                             (Ok(u), Ok(s)) => (to64(u), to64(s)),
                             (Ok(u), Err(e)) if name == "I" && ok(to64(u)) => {
                                 let u = to64(u);
@@ -2640,6 +2651,7 @@ mod airy_identity_tests {
                     let s = to64(scaled(to_t(z)).unwrap_or_else(|e| {
                         panic!("{name}: z={z}: unscaled {u} but scaled failed with {e:?}")
                     }));
+                    assert!(finite(u) && finite(s), "{name}: z={z}: Ok({u}), Ok({s})");
                     if !(u.norm().is_finite() && u.norm() > floor && s.norm() > floor) {
                         continue;
                     }
@@ -2713,6 +2725,10 @@ mod airy_identity_tests {
                         continue;
                     };
                     let b = to64(b);
+                    assert!(
+                        finite(b) && finite(a1) && finite(a2),
+                        "{name}: z={z}: Ok({b}), Ok({a1:?}), Ok({a2:?})"
+                    );
                     let t1 = Complex64::from_polar(1.0, phase) * to64(a1);
                     let t2 = Complex64::from_polar(1.0, -phase) * to64(a2);
                     let scale = b.norm() + t1.norm() + t2.norm();
@@ -2772,6 +2788,10 @@ mod airy_identity_tests {
                     };
                     let (a, ap, b, bp) =
                         (to64(a.value), to64(ap.value), to64(b.value), to64(bp.value));
+                    assert!(
+                        [a, ap, b, bp].into_iter().all(finite),
+                        "{scaling:?} z={z}: Ok({a}), Ok({ap}), Ok({b}), Ok({bp})"
+                    );
                     let f = match scaling {
                         Scaling::Unscaled => Complex64::new(1.0, 0.0),
                         Scaling::Exponential => (zeta(z) - zeta(z).re.abs()).exp(),
@@ -4725,7 +4745,10 @@ mod seq_tests {
                             let mut buf = zeros::<T>();
                             let values = &mut buf[..n];
                             match seq(nu_t, z, scaling, values) {
-                                Ok(_) => {}
+                                Ok(_) => assert!(
+                                    values.iter().all(|&v| finite(v)),
+                                    "{name} {scaling:?}: nu={nu}, z={z:?}, n={n}: {values:?}"
+                                ),
                                 Err(e) => {
                                     let some_order_fails = (0..n)
                                         .any(|j| single(nu_t + T::from_f64(j as f64), z).is_err());
@@ -4742,6 +4765,10 @@ mod seq_tests {
                                 let Ok(v) = single(order, z) else {
                                     continue;
                                 };
+                                assert!(
+                                    finite(v),
+                                    "{name} {scaling:?}: order={order:?}, z={z:?}: Ok({v:?})"
+                                );
                                 if !(v.norm() > floor && v.norm().is_finite()) {
                                     continue;
                                 }
@@ -4880,6 +4907,10 @@ mod seq_tests {
                             if seq(nu_t, z, scaling, values).is_err() {
                                 continue;
                             }
+                            assert!(
+                                values.iter().all(|&v| finite(v)),
+                                "{name} {scaling:?}: nu={nu}, z={z:?}, n={n}: {values:?}"
+                            );
                             for (j, w) in values.windows(3).enumerate() {
                                 // Underflowed (zeroed) or overflowed elements break the recurrence
                                 if w.iter()
@@ -5001,6 +5032,13 @@ mod seq_tests {
                                     b,
                                     Workspace::Slice(&mut ws_short[..ws_len]),
                                 );
+                                for (r, v) in [(&whole, &*a), (&chunked, &*b)] {
+                                    assert!(
+                                        r.is_err() || v.iter().all(|&x| finite(x)),
+                                        "{name} {scaling:?} ws={ws_len}: nu={nu}, z={z:?}, \
+                                         n={n}: {v:?}"
+                                    );
+                                }
                                 let some_single_fails = || {
                                     (0..n).any(|j| single(nu_t + T::from_f64(j as f64), z).is_err())
                                 };
@@ -5024,6 +5062,10 @@ mod seq_tests {
                                             else {
                                                 continue;
                                             };
+                                            assert!(
+                                                finite(v),
+                                                "{name}: nu={nu}, z={z:?}: Ok({v:?})"
+                                            );
                                             if !(v.norm() > floor && v.norm().is_finite()) {
                                                 continue;
                                             }
