@@ -164,8 +164,8 @@
 //!
 //! | Variant | Cause |
 //! |---------|-------|
-//! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 where a requested value is infinite; n = 0 or empty `out` |
-//! | [`Overflow`](Error::Overflow) | \|z\| or the largest \|order\| too large (or \|z\| too small) for a finite result |
+//! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 where a requested value is infinite; n = 0 or empty `out` in sequence functions |
+//! | [`Overflow`](Error::Overflow) | \|z\| or the largest \|order\| too large for a finite result, or \|z\| too small |
 //! | [`TotalPrecisionLoss`](Error::TotalPrecisionLoss) | \|z\| or the largest \|order\| too large for meaningful computation |
 //! | [`ConvergenceFailure`](Error::ConvergenceFailure) | internal algorithm did not converge |
 //!
