@@ -323,8 +323,8 @@ mod tests {
         }
     }
 
-    /// Position in `ALL`; a new variant fails to compile here until it is
-    /// added to `ALL`.
+    /// Position in `ALL`. A new variant fails to compile here, as a reminder
+    /// to add it to `ALL` too; nothing checks that `ALL` was extended.
     fn index(e: Error) -> usize {
         match e {
             Error::InvalidInput => 0,
