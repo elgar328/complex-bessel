@@ -2596,6 +2596,209 @@ mod scaling_tests {
     }
 }
 
+// ── Airy identities ──
+//
+// Rules that tie the four Airy functions together over the whole plane: the
+// scaling factors, the connection formula giving Bi from Ai at rotated
+// arguments, and the Wronskian. Points lie on circles at 25 angles kπ/12,
+// formed in f64 so that ±π land on either side of the negative real axis
+// (the branch cut of ζ), plus the four exact axis points.
+
+#[cfg(test)]
+mod airy_identity_tests {
+    use super::*;
+    use num_complex::Complex64;
+
+    type AiryFn<T> = fn(Complex<T>) -> Result<Complex<T>, Error>;
+
+    fn circle(r: f64) -> impl Iterator<Item = Complex64> {
+        let angles = (-12..=12).map(move |k| {
+            let th = core::f64::consts::PI / 12.0 * f64::from(k);
+            Complex64::new(r * th.cos(), r * th.sin())
+        });
+        let axes = [(r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)];
+        angles.chain(axes.into_iter().map(|(x, y)| Complex64::new(x, y)))
+    }
+
+    fn to_t<T: BesselFloat>(z: Complex64) -> Complex<T> {
+        Complex::new(T::from_f64(z.re), T::from_f64(z.im))
+    }
+
+    fn to64<T: BesselFloat>(v: Complex<T>) -> Complex64 {
+        Complex64::new(v.re.to_f64().unwrap(), v.im.to_f64().unwrap())
+    }
+
+    /// ζ = (2/3) z^(3/2) on the principal branch.
+    fn zeta(z: Complex64) -> Complex64 {
+        z * z.sqrt() * (2.0 / 3.0)
+    }
+
+    /// Scaled = exp(c)·unscaled with c = ζ (Ai, Ai′) or −|Re ζ| (Bi, Bi′),
+    /// compared in log space. Where the unscaled value is finite, the scaled
+    /// one must exist too.
+    fn check_scaled<T: BesselFloat>(radii: &[f64], floor: f64, tol: f64) {
+        let pairs: [(&str, AiryFn<T>, AiryFn<T>); 4] = [
+            ("Ai", airy, airy_scaled),
+            ("Ai'", airyprime, airyprime_scaled),
+            ("Bi", biry, biry_scaled),
+            ("Bi'", biryprime, biryprime_scaled),
+        ];
+        let mut compared = 0;
+        for (name, unscaled, scaled) in pairs {
+            for &r in radii {
+                for z in circle(r) {
+                    let Ok(u) = unscaled(to_t(z)) else { continue };
+                    let u = to64(u);
+                    let s = to64(scaled(to_t(z)).unwrap_or_else(|e| {
+                        panic!("{name}: z={z}: unscaled {u} but scaled failed with {e:?}")
+                    }));
+                    if !(u.norm().is_finite() && u.norm() > floor && s.norm() > floor) {
+                        continue;
+                    }
+                    let c = if name.starts_with("Ai") {
+                        zeta(z)
+                    } else {
+                        Complex64::new(-zeta(z).re.abs(), 0.0)
+                    };
+                    let expected = (u.ln() + c).exp();
+                    let err = (s - expected).norm() / expected.norm();
+                    assert!(
+                        err < tol,
+                        "{name}: z={z}: scaled={s}, exp(c)*unscaled={expected}, rel_err={err:e}"
+                    );
+                    compared += 1;
+                }
+            }
+        }
+        assert!(
+            compared > 100 * radii.len(),
+            "only {compared} points compared"
+        );
+    }
+
+    #[test]
+    fn airy_scaled_matches_unscaled_f64() {
+        // Observed up to ~6e-14 (r = 90); a wrong factor or branch gives O(1).
+        check_scaled::<f64>(&[0.3, 0.9, 1.5, 5.0, 20.0, 60.0, 90.0], 1e-280, 1e-11);
+    }
+
+    #[test]
+    fn airy_scaled_matches_unscaled_f32() {
+        // Observed up to ~8e-6.
+        check_scaled::<f32>(&[0.3, 0.9, 1.5, 5.0, 12.0, 20.0], 1e-30, 1e-4);
+    }
+
+    /// DLMF 9.2.10–9.2.11 with ω = exp(2πi/3):
+    /// Bi(z) = e^{πi/6} Ai(zω) + e^{−πi/6} Ai(zω̄),
+    /// Bi′(z) = e^{5πi/6} Ai′(zω) + e^{−5πi/6} Ai′(zω̄).
+    /// The error is taken relative to |Bi| + |t1| + |t2|, since the two terms
+    /// cancel where Bi is small.
+    fn check_connection<T: BesselFloat>(radii: &[f64], tol: f64) {
+        let omega = Complex64::from_polar(1.0, 2.0 * core::f64::consts::FRAC_PI_3);
+        let cases: [(&str, AiryFn<T>, AiryFn<T>, f64); 2] = [
+            ("Bi", biry, airy, core::f64::consts::FRAC_PI_6),
+            (
+                "Bi'",
+                biryprime,
+                airyprime,
+                5.0 * core::f64::consts::FRAC_PI_6,
+            ),
+        ];
+        let mut compared = 0;
+        for (name, bi, ai, phase) in cases {
+            for &r in radii {
+                for z in circle(r) {
+                    let (Ok(b), Ok(a1), Ok(a2)) =
+                        (bi(to_t(z)), ai(to_t(z * omega)), ai(to_t(z * omega.conj())))
+                    else {
+                        continue;
+                    };
+                    let b = to64(b);
+                    let t1 = Complex64::from_polar(1.0, phase) * to64(a1);
+                    let t2 = Complex64::from_polar(1.0, -phase) * to64(a2);
+                    let scale = b.norm() + t1.norm() + t2.norm();
+                    if !scale.is_finite() {
+                        continue;
+                    }
+                    let err = (b - t1 - t2).norm() / scale;
+                    assert!(err < tol, "{name}: z={z}: {b} vs {t1} + {t2}, err={err:e}");
+                    compared += 1;
+                }
+            }
+        }
+        assert!(
+            compared > 40 * radii.len(),
+            "only {compared} points compared"
+        );
+    }
+
+    #[test]
+    fn biry_matches_connection_formula_f64() {
+        // Observed up to ~1.5e-13; a sign or branch error in Bi gives O(1).
+        check_connection::<f64>(&[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0], 1e-11);
+    }
+
+    #[test]
+    fn biry_matches_connection_formula_f32() {
+        // Observed up to ~4e-6.
+        check_connection::<f32>(&[0.3, 0.9, 1.5, 3.0, 8.0, 15.0, 22.0], 1e-4);
+    }
+
+    /// Ai·Bi′ − Ai′·Bi = f/π with f = 1 (unscaled) or exp(ζ − |Re ζ|)
+    /// (scaled). For large |z| the two products are far larger than 1/π and
+    /// cancel, so the error is taken relative to their size: this pins the
+    /// derivatives to the values mainly at small |z|, while the connection
+    /// formula above checks Bi's branches at every radius.
+    fn check_wronskian<T: BesselFloat>(radii: &[f64], tol: f64) {
+        for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+            let mut compared = 0;
+            for &r in radii {
+                for z in circle(r) {
+                    let zt = to_t::<T>(z);
+                    let (Ok(a), Ok(ap), Ok(b), Ok(bp)) = (
+                        airy_raw(zt, scaling),
+                        airyprime_raw(zt, scaling),
+                        biry_raw(zt, scaling),
+                        biryprime_raw(zt, scaling),
+                    ) else {
+                        continue;
+                    };
+                    let (a, ap, b, bp) =
+                        (to64(a.value), to64(ap.value), to64(b.value), to64(bp.value));
+                    let f = match scaling {
+                        Scaling::Unscaled => Complex64::new(1.0, 0.0),
+                        Scaling::Exponential => (zeta(z) - zeta(z).re.abs()).exp(),
+                    };
+                    let scale = (a * bp).norm() + (ap * b).norm();
+                    if !scale.is_finite() {
+                        continue;
+                    }
+                    let w = a * bp - ap * b;
+                    let err = (w - f / core::f64::consts::PI).norm() / scale;
+                    assert!(err < tol, "{scaling:?} z={z}: W={w}, err={err:e}");
+                    compared += 1;
+                }
+            }
+            assert!(
+                compared > 20 * radii.len(),
+                "only {compared} points compared"
+            );
+        }
+    }
+
+    #[test]
+    fn airy_wronskian_f64() {
+        // Observed up to ~3e-14 (r = 8).
+        check_wronskian::<f64>(&[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0], 1e-12);
+    }
+
+    #[test]
+    fn airy_wronskian_f32() {
+        // Observed up to ~1.2e-5.
+        check_wronskian::<f32>(&[0.3, 0.9, 1.5, 3.0, 8.0, 15.0, 22.0], 1e-4);
+    }
+}
+
 #[cfg(test)]
 mod special_value_tests {
     use super::scaling_tests::fns;

@@ -720,25 +720,4 @@ mod tests {
         assert!((bi.re - 0.85427704310315549).abs() < 1e-13);
         assert!(bi.im.abs() < 1e-15);
     }
-
-    #[test]
-    fn airy_wronskian() {
-        // Wronskian: Ai(z)*Bi'(z) - Ai'(z)*Bi(z) = 1/pi
-        let z = Complex64::new(0.5, 0.3);
-        let (ai, _, _) = zairy(z, AiryDerivative::Value, Scaling::Unscaled).unwrap();
-        let (ai_p, _, _) = zairy(z, AiryDerivative::Derivative, Scaling::Unscaled).unwrap();
-        let (bi, _) = zbiry(z, AiryDerivative::Value, Scaling::Unscaled).unwrap();
-        let (bi_p, _) = zbiry(z, AiryDerivative::Derivative, Scaling::Unscaled).unwrap();
-
-        // W = Ai*Bi' - Ai'*Bi
-        let w = ai * bi_p - ai_p * bi;
-        let inv_pi = 1.0 / core::f64::consts::PI;
-        assert!(
-            (w.re - inv_pi).abs() < 1e-13,
-            "Wronskian real part: got {}, expected {}",
-            w.re,
-            inv_pi
-        );
-        assert!(w.im.abs() < 1e-13, "Wronskian imaginary part: got {}", w.im);
-    }
 }
