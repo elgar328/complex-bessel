@@ -84,7 +84,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
     let mut p1 = czero;
     if z.im != zero {
         // Compute exp(pi*(0.5+fnu+n-il)*i) minimizing precision loss
-        // Safety: fnu is finite and < ~1e15 per upper-interface checks
+        // Safety: fnu + n - 1 <= aa < i32::MAX per the upper-interface range check
         let inu = fnu.to_i32().unwrap();
         let arg = (fnu - T::from_f64(inu as f64)) * pi;
         let inu_adj = inu + n as i32 - il as i32;

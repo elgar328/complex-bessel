@@ -28,7 +28,8 @@ pub(crate) fn zrati<T: BesselFloat>(z: Complex<T>, fnu: T, cy: &mut [Complex<T>]
 
     // ── Initialization (Fortran lines 3127-3148) ──
     let az = zabs(z);
-    // Safety: fnu is finite and < ~1e15 per upper-interface checks
+    // Safety: fnu + n - 1 <= aa < i32::MAX per the upper-interface range check,
+    // so inu + n - 1 below fits too
     let inu = fnu.to_i32().unwrap();
     let idnu = inu + n as i32 - 1;
     // Safety: az (modulus) is finite and bounded

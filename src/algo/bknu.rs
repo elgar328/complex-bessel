@@ -96,7 +96,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
     let mut iflag = 0_i32;
     let rz = reciprocal_z(z);
 
-    // Safety: fnu is finite and < ~1e15 per upper-interface checks
+    // Safety: fnu + n - 1 <= aa < i32::MAX per the upper-interface range check
     let inu = (fnu + half).floor().to_i32().unwrap();
     let dnu = fnu - T::from_f64(inu as f64);
     let dnu2 = if dnu.abs() > tol { dnu * dnu } else { zero };
@@ -420,7 +420,7 @@ pub(crate) fn zbknu<T: BesselFloat>(
 ///   K_{ν+1}(z) = (2ν/z) K_ν(z) + K_{ν-1}(z)
 ///
 /// Handles scaling (KFLAG) and underflow (IFLAG=1) paths.
-#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+#[allow(clippy::too_many_arguments)]
 fn forward_recurrence<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -575,7 +575,7 @@ fn recur_250<T: BesselFloat>(
 }
 
 /// Handle IFLAG=1 forward recurrence on scaled values (Fortran labels 261-280).
-#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+#[allow(clippy::too_many_arguments)]
 fn iflag1_recurrence<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -679,7 +679,7 @@ fn iflag1_recurrence<T: BesselFloat>(
 }
 
 /// Handle IFLAG=1 final path: store values and call ZKSCL (labels 270-280).
-#[allow(clippy::too_many_arguments, clippy::needless_range_loop)]
+#[allow(clippy::too_many_arguments)]
 fn handle_iflag1_final<T: BesselFloat>(
     zd: Complex<T>,
     fnu: T,

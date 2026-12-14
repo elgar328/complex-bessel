@@ -71,7 +71,7 @@ pub(crate) fn zacon<T: BesselFloat>(
     }
 
     // CSPN = exp(fnu*pi*i) with precision preservation (Fortran lines 4231-4239)
-    // Safety: fnu is finite and < ~1e15 per upper-interface checks
+    // Safety: fnu + n - 1 <= aa < i32::MAX per the upper-interface range check
     let inu = fnu.to_i32().unwrap();
     let arg = (fnu - T::from_f64(inu as f64)) * sgn;
     let mut cspn = Complex::new(arg.cos(), arg.sin());
