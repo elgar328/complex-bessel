@@ -5376,30 +5376,32 @@ mod seq_vec_tests {
             c(0.0, -2.5),
         ];
         // ν < 0 takes each negative-order path: non-integer, integer, and
-        // half-integer (crossing zero, and all orders negative at n = 6)
+        // half-integer, each with all orders negative (n = 1, and n = 6 for
+        // non-integer and half-integer) and crossing zero (n = 6)
         for (name, seq, seq_into) in pairs {
-            for nu in [-5.3, -2.0, -2.5, -6.5, 0.0, 1.7] {
+            for nu in [-5.3, -2.3, -2.0, -2.5, -6.5, 0.0, 1.7] {
                 let nu = T::from_f64(nu);
                 for z in zs {
                     for scaling in [Scaling::Unscaled, Scaling::Exponential] {
                         for n in [0, 1, 6] {
+                            let ctx =
+                                alloc::format!("{name}: nu={nu:?}, z={z:?}, {scaling:?}, n={n}");
                             let mut out = [c(0.0, 0.0); 6];
                             let expected = seq_into(nu, z, scaling, &mut out[..n]);
                             match seq(nu, z, scaling, n) {
                                 Ok(r) => {
-                                    let info = expected.unwrap();
+                                    let info = expected.expect(&ctx);
                                     assert!(
                                         r.values.iter().map(bits).eq(out[..n].iter().map(bits))
                                             && r.values.iter().all(|&v| finite(v)),
-                                        "{name}: nu={nu:?}, z={z:?}, {scaling:?}, n={n}: \
-                                         {:?} vs {:?}",
+                                        "{ctx}: {:?} vs {:?}",
                                         r.values,
                                         &out[..n]
                                     );
-                                    assert_eq!(r.underflow_count, info.underflow_count);
-                                    assert_eq!(r.status, info.status);
+                                    assert_eq!(r.underflow_count, info.underflow_count, "{ctx}");
+                                    assert_eq!(r.status, info.status, "{ctx}");
                                 }
-                                Err(e) => assert_eq!(Err(e), expected),
+                                Err(e) => assert_eq!(Err(e), expected, "{ctx}"),
                             }
                         }
                     }

@@ -343,7 +343,7 @@ mod tests {
 
     #[test]
     fn error_messages_are_nonempty_and_distinct() {
-        let mut bufs: [Buf; 4] = core::array::from_fn(|_| Buf {
+        let mut bufs: [Buf; ALL.len()] = core::array::from_fn(|_| Buf {
             bytes: [0; 128],
             len: 0,
         });
