@@ -4913,7 +4913,8 @@ mod seq_tests {
                                 "{name} {scaling:?}: nu={nu}, z={z:?}, n={n}: {values:?}"
                             );
                             for (j, w) in values.windows(3).enumerate() {
-                                // Underflowed (zeroed) or overflowed elements break the recurrence
+                                // Underflowed (zeroed) elements or ones with a non-finite
+                                // norm break the recurrence
                                 if w.iter()
                                     .any(|v| v.norm() == T::zero() || !v.norm().is_finite())
                                 {
@@ -5059,13 +5060,14 @@ mod seq_tests {
                                     // values must then match the single values.
                                     (Err(_), Ok(_)) => {
                                         for (j, &y) in b.iter().enumerate() {
-                                            let Ok(v) = single(nu_t + T::from_f64(j as f64), z)
-                                            else {
+                                            let order = nu_t + T::from_f64(j as f64);
+                                            let Ok(v) = single(order, z) else {
                                                 continue;
                                             };
                                             assert!(
                                                 finite(v),
-                                                "{name}: nu={nu}, z={z:?}: Ok({v:?})"
+                                                "{name} {scaling:?}: order={order:?}, z={z:?}: \
+                                                 Ok({v:?})"
                                             );
                                             if !(v.norm() > floor && v.norm().is_finite()) {
                                                 continue;
@@ -5401,7 +5403,11 @@ mod seq_vec_tests {
                                     assert_eq!(r.underflow_count, info.underflow_count, "{ctx}");
                                     assert_eq!(r.status, info.status, "{ctx}");
                                 }
-                                Err(e) => assert_eq!(Err(e), expected, "{ctx}"),
+                                Err(e) => {
+                                    // Every point is in range, so only n = 0 may fail
+                                    assert_eq!(n, 0, "{ctx}: {e:?}");
+                                    assert_eq!(Err(e), expected, "{ctx}");
+                                }
                             }
                         }
                     }
