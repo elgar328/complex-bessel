@@ -162,7 +162,10 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::InvalidInput => {
-                write!(f, "invalid input: check z and nu constraints")
+                write!(
+                    f,
+                    "invalid input: non-finite argument, z = 0 where the function is infinite, or empty sequence"
+                )
             }
             Error::Overflow => {
                 write!(f, "overflow: result magnitude exceeds representable range")

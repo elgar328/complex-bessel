@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AiryResult` and `BesselResult` no longer require `T: BesselFloat` in their
   definitions, so generic code that only stores or passes them needs no
   bound.
+- The `Display` message of `Error::InvalidInput` names its causes (non-finite
+  argument, z = 0 where the function is infinite, or empty sequence) instead
+  of "check z and nu constraints", which also appeared for the Airy functions.
 - Values at large orders (ν above about 86 for f64, 34 for f32) are faster to
   compute where Amos's region-2 uniform asymptotic expansion is used (I and K
   near the imaginary axis; J, Y, and H near the real axis): about 5% in
