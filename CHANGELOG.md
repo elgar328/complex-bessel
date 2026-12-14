@@ -21,14 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `besselj_seq_into(nu, z, scaling, out)` and Amos's order of KODE before N.
   Calls with the old order do not compile (`n` is a `usize`, `scaling` a
   `Scaling`).
-- `BesselFloat` is sealed: it is implemented for `f32` and `f64` only and
-  can no longer be implemented outside the crate. Generic code bounded by
-  `BesselFloat` keeps all `num_traits::Float` methods.
-- `Error`, `Accuracy`, `SeqInfo`, `AiryResult`, and `BesselResult` are
-  `#[non_exhaustive]`, so variants and fields can be added without a breaking
-  release. A `match` on `Error` or `Accuracy` needs a `_` arm, and the result
-  structs can no longer be built with a struct literal or destructured
-  without `..`; reading their fields is unchanged.
+- **Breaking:** `BesselFloat` is sealed: it is implemented for `f32` and `f64`
+  only and can no longer be implemented outside the crate. Generic code
+  bounded by `BesselFloat` keeps all `num_traits::Float` methods.
+- **Breaking:** `Error`, `Accuracy`, `SeqInfo`, `AiryResult`, and
+  `BesselResult` are `#[non_exhaustive]`, so variants and fields can be added
+  without a breaking release. A `match` on `Error` or `Accuracy` needs a `_`
+  arm, and the result structs can no longer be built with a struct literal or
+  destructured without `..`; reading their fields is unchanged.
 - Values at large orders (ν above about 86 for f64, 34 for f32) are faster to
   compute where Amos's region-2 uniform asymptotic expansion is used (I and K
   near the imaginary axis; J, Y, and H near the real axis): about 5% in
@@ -69,13 +69,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- The Amos machine constants and helpers of `BesselFloat` (`MACH_EPSILON`,
-  `MACH_TINY`, `MACH_HUGE`, `MACH_DIGITS`, `MACH_MIN_EXP`, `MACH_MAX_EXP`,
-  `from_f64`, `tol`, `fnul`, `rl`, `elim`, `alim`, `fma`) are no longer
-  public. To convert an `f64` in generic code, use `num_traits::cast(x)` or
-  `<T as NumCast>::from(x)` (both return an `Option`).
-- The `machine` and `types` module paths. Their public items are available
-  at the crate root (e.g. `complex_bessel::Error`), as before.
+- **Breaking:** the Amos machine constants and helpers of `BesselFloat`
+  (`MACH_EPSILON`, `MACH_TINY`, `MACH_HUGE`, `MACH_DIGITS`, `MACH_MIN_EXP`,
+  `MACH_MAX_EXP`, `from_f64`, `tol`, `fnul`, `rl`, `elim`, `alim`, `fma`) are
+  no longer public. To convert an `f64` in generic code, use
+  `num_traits::cast(x)` or `<T as NumCast>::from(x)` (both return an
+  `Option`).
+- **Breaking:** the `machine` and `types` module paths. Their public items are
+  available at the crate root (e.g. `complex_bessel::Error`), as before.
 
 ## [0.5.0] - 2026-11-15
 
