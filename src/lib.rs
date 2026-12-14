@@ -1451,7 +1451,7 @@ fn besselk_seq_neg<T: BesselFloat>(
     z: Complex<T>,
     scaling: Scaling,
     out: &mut [Complex<T>],
-) -> Result<SeqInfo, Error> {
+) -> Result<Accuracy, Error> {
     check_nonempty(out)?;
     let nc = neg_count(nu, out.len());
     let f = &mut |start, buf: &mut [Complex<T>]| besk::zbesk(z, start, scaling, buf);
@@ -1460,10 +1460,7 @@ fn besselk_seq_neg<T: BesselFloat>(
     } else {
         fill_non_int_crossing(out, nu, nc, f)?
     };
-    Ok(SeqInfo {
-        underflow_count: recount_underflow(out),
-        status,
-    })
+    Ok(status)
 }
 
 /// H with ν < 0: H^(1)_{−ν} = exp(νπi)·H^(1)_ν, H^(2)_{−ν} = exp(−νπi)·H^(2)_ν.
@@ -1473,7 +1470,7 @@ fn hankel_seq_neg<T: BesselFloat>(
     z: Complex<T>,
     scaling: Scaling,
     out: &mut [Complex<T>],
-) -> Result<SeqInfo, Error> {
+) -> Result<Accuracy, Error> {
     check_nonempty(out)?;
     let abs_nu = nu.abs();
     let nc = neg_count(nu, out.len());
@@ -1488,10 +1485,7 @@ fn hankel_seq_neg<T: BesselFloat>(
         let order = abs_nu - T::from_f64(j as f64);
         *v = reflect_h_element(order, kind, *v);
     }
-    Ok(SeqInfo {
-        underflow_count: recount_underflow(out),
-        status,
-    })
+    Ok(status)
 }
 
 /// J with ν < 0: J_{−ν} = cos(νπ)·J_ν − sin(νπ)·Y_ν, J_{−n} = (−1)^n·J_n.
@@ -1501,7 +1495,7 @@ fn besselj_seq_neg<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
-) -> Result<SeqInfo, Error> {
+) -> Result<Accuracy, Error> {
     check_nonempty(out)?;
     let n = out.len();
     let nc = neg_count(nu, n);
@@ -1559,10 +1553,7 @@ fn besselj_seq_neg<T: BesselFloat>(
             Ok(worse_status(status1, status2))
         })?
     };
-    Ok(SeqInfo {
-        underflow_count: recount_underflow(out),
-        status,
-    })
+    Ok(status)
 }
 
 /// Y with ν < 0: Y_{−ν} = sin(νπ)·J_ν + cos(νπ)·Y_ν, Y_{−n} = (−1)^n·Y_n.
@@ -1572,7 +1563,7 @@ fn bessely_seq_neg<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
-) -> Result<SeqInfo, Error> {
+) -> Result<Accuracy, Error> {
     check_nonempty(out)?;
     let n = out.len();
     let nc = neg_count(nu, n);
@@ -1637,10 +1628,7 @@ fn bessely_seq_neg<T: BesselFloat>(
         let (_, status2) = besy::zbesy_with(z, pos_start, scaling, pos, Workspace::Slice(ws))?;
         Ok(worse_status(status1, status2))
     })?;
-    Ok(SeqInfo {
-        underflow_count: recount_underflow(out),
-        status,
-    })
+    Ok(status)
 }
 
 /// I with ν < 0: I_{−ν} = I_ν + (2/π)·sin(νπ)·K_ν, I_{−n} = I_n.
@@ -1650,7 +1638,7 @@ fn besseli_seq_neg<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
-) -> Result<SeqInfo, Error> {
+) -> Result<Accuracy, Error> {
     check_nonempty(out)?;
     let n = out.len();
     let nc = neg_count(nu, n);
@@ -1686,13 +1674,25 @@ fn besseli_seq_neg<T: BesselFloat>(
             Ok(worse_status(status1, status2))
         })?
     };
-    Ok(SeqInfo {
-        underflow_count: recount_underflow(out),
-        status,
-    })
+    Ok(status)
 }
 
 // ── Shared by `_seq_into` (stack workspace) and `_seq` (heap workspace) ──
+
+/// [`SeqInfo`] of a finished sequence. `amos_nz` is Amos's underflow count
+/// where one Amos call computed the whole sequence (ν ≥ 0). Reflected
+/// sequences (ν < 0, `None`) count every zero of the returned values, after
+/// all post-processing.
+fn finish_seq<T: BesselFloat>(
+    amos_nz: Option<usize>,
+    status: Accuracy,
+    out: &[Complex<T>],
+) -> SeqInfo {
+    SeqInfo {
+        underflow_count: amos_nz.unwrap_or_else(|| recount_underflow(out)),
+        status,
+    }
+}
 
 fn besselj_seq_impl<T: BesselFloat>(
     nu: T,
@@ -1701,19 +1701,16 @@ fn besselj_seq_impl<T: BesselFloat>(
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
 ) -> Result<SeqInfo, Error> {
-    let info = if nu < T::zero() {
-        besselj_seq_neg(nu, z, scaling, out, ws)?
+    let (amos_nz, status) = if nu < T::zero() {
+        (None, besselj_seq_neg(nu, z, scaling, out, ws)?)
     } else {
-        let (underflow_count, status) = besj::zbesj(z, nu, scaling, out)?;
-        SeqInfo {
-            underflow_count,
-            status,
-        }
+        let (nz, status) = besj::zbesj(z, nu, scaling, out)?;
+        (Some(nz), status)
     };
     for v in out.iter_mut() {
         *v = axis::real_on_positive_axis(z, *v);
     }
-    Ok(info)
+    Ok(finish_seq(amos_nz, status, out))
 }
 
 fn bessely_seq_impl<T: BesselFloat>(
@@ -1723,20 +1720,17 @@ fn bessely_seq_impl<T: BesselFloat>(
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
 ) -> Result<SeqInfo, Error> {
-    let info = if nu < T::zero() {
-        bessely_seq_neg(nu, z, scaling, out, ws)?
+    let (amos_nz, status) = if nu < T::zero() {
+        (None, bessely_seq_neg(nu, z, scaling, out, ws)?)
     } else {
-        let (underflow_count, status) = besy::zbesy_with(z, nu, scaling, out, ws)?;
-        SeqInfo {
-            underflow_count,
-            status,
-        }
+        let (nz, status) = besy::zbesy_with(z, nu, scaling, out, ws)?;
+        (Some(nz), status)
     };
     for v in out.iter_mut() {
         *v = axis::real_on_positive_axis(z, *v);
     }
     axis::fix_seq(axis::AxisFn::Y, nu, z, scaling, out);
-    Ok(info)
+    Ok(finish_seq(amos_nz, status, out))
 }
 
 fn besseli_seq_impl<T: BesselFloat>(
@@ -1746,14 +1740,13 @@ fn besseli_seq_impl<T: BesselFloat>(
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
 ) -> Result<SeqInfo, Error> {
-    if nu < T::zero() {
-        return besseli_seq_neg(nu, z, scaling, out, ws);
-    }
-    let (underflow_count, status) = besi::zbesi(z, nu, scaling, out)?;
-    Ok(SeqInfo {
-        underflow_count,
-        status,
-    })
+    let (amos_nz, status) = if nu < T::zero() {
+        (None, besseli_seq_neg(nu, z, scaling, out, ws)?)
+    } else {
+        let (nz, status) = besi::zbesi(z, nu, scaling, out)?;
+        (Some(nz), status)
+    };
+    Ok(finish_seq(amos_nz, status, out))
 }
 
 fn besselk_seq_impl<T: BesselFloat>(
@@ -1762,17 +1755,14 @@ fn besselk_seq_impl<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
 ) -> Result<SeqInfo, Error> {
-    let info = if nu < T::zero() {
-        besselk_seq_neg(nu, z, scaling, out)?
+    let (amos_nz, status) = if nu < T::zero() {
+        (None, besselk_seq_neg(nu, z, scaling, out)?)
     } else {
-        let (underflow_count, status) = besk::zbesk(z, nu, scaling, out)?;
-        SeqInfo {
-            underflow_count,
-            status,
-        }
+        let (nz, status) = besk::zbesk(z, nu, scaling, out)?;
+        (Some(nz), status)
     };
     axis::fix_seq(axis::AxisFn::K, nu, z, scaling, out);
-    Ok(info)
+    Ok(finish_seq(amos_nz, status, out))
 }
 
 fn hankel_seq_impl<T: BesselFloat>(
@@ -1782,17 +1772,14 @@ fn hankel_seq_impl<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
 ) -> Result<SeqInfo, Error> {
-    let info = if nu < T::zero() {
-        hankel_seq_neg(kind, nu, z, scaling, out)?
+    let (amos_nz, status) = if nu < T::zero() {
+        (None, hankel_seq_neg(kind, nu, z, scaling, out)?)
     } else {
-        let (underflow_count, status) = besh::zbesh(z, nu, kind, scaling, out)?;
-        SeqInfo {
-            underflow_count,
-            status,
-        }
+        let (nz, status) = besh::zbesh(z, nu, kind, scaling, out)?;
+        (Some(nz), status)
     };
     axis::fix_seq(axis::AxisFn::Hankel(kind), nu, z, scaling, out);
-    Ok(info)
+    Ok(finish_seq(amos_nz, status, out))
 }
 
 /// Compute J<sub>ν+j</sub>(z) for j = 0, 1, …, n−1 into `out`, where n = `out.len()`.
