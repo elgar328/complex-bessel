@@ -18,13 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking:** the `_seq` functions take `scaling` before `n`, as in
   `besselj_seq(nu, z, scaling, n)`, matching
-  `besselj_seq_into(nu, z, scaling, out)` and Amos's order of KODE before N.
-  Calls with the old order do not compile (`n` is a `usize`, `scaling` a
-  `Scaling`).
+  `besselj_seq_into(nu, z, scaling, out)`. Calls with the old order do not
+  compile (`n` is a `usize`, `scaling` a `Scaling`).
 - **Breaking:** `BesselFloat` is sealed: it is implemented for `f32` and `f64`
   only and can no longer be implemented outside the crate. Generic code
   bounded by `BesselFloat` keeps all `num_traits::Float` methods.
-- **Breaking:** `BesselFloat` also requires `Display`, `Send`, and `Sync`, so
+- **Breaking:** `BesselFloat` now requires `Display`, `Send`, and `Sync`, so
   generic code bounded by it can format values with `{}` and use them across
   threads without extra bounds. A method call `x.fmt(f)` on a generic
   `x: T` with `T: BesselFloat` is now ambiguous between `Debug` and `Display`;
@@ -39,44 +38,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bound.
 - The `Display` message of `Error::InvalidInput` names its causes (non-finite
   argument, z = 0 where the function is infinite, or empty sequence) instead
-  of "check z and nu constraints", which also appeared for the Airy functions.
-- Values at large orders (ν above about 86 for f64, 34 for f32) are faster to
-  compute where Amos's region-2 uniform asymptotic expansion is used (I and K
-  near the imaginary axis; J, Y, and H near the real axis): about 5% in
-  general, and about 13% for K and H sequences that need analytic
-  continuation. Results are unchanged bit for bit.
+  of "check z and nu constraints", which was also shown for the Airy
+  functions, although they take no ν.
+- Values at large orders (ν above about 86 for f64, 34 for f32) are about 5%
+  faster to compute for I and K near the imaginary axis and for J, Y, and H
+  near the real axis, and about 13% faster for K and H sequences that need
+  analytic continuation. Results are unchanged bit for bit.
 
 ### Fixed
 
-- `besseli_scaled`, and `besseli_seq` and `besseli_seq_into` with
-  `Scaling::Exponential`, dropped the K term of the reflection formula for
-  non-integer ν < 0 when Re z > ~354 (f64) or ~44 (f32): its scaling factor
-  exp(−2 Re z) underflowed, so ν = −800.5 at z = 400 gave 9.3e-290 instead of
+- `besseli_scaled` (and `besseli_seq` and `besseli_seq_into` with
+  `Scaling::Exponential`) returned wrong values for non-integer ν < 0 when
+  Re z was above about 354 (f64) or 44 (f32): the scaling factor
+  exp(−2 Re z) of the K term of the reflection formula underflowed and the
+  term was dropped, so ν = −800.5 at z = 400 gave 9.3e-290 instead of
   1.4e-62. SciPy's `ive` and Julia's `besselix` return the same wrong value.
-- The same functions returned `Error::Overflow` for non-integer ν < 0 when
-  |ν| is well above |z|, although the result is representable (e.g.
-  ν = −900.5 at z = 400 now gives 1570.8; SciPy's `ive` returns NaN). The
-  error remains where K_|ν|(z) itself overflows (e.g. ν = −1500.7 at
-  z = 600). Unscaled results are unchanged; scaled results for Re z > 0
+- `besseli_scaled` and the scaled `besseli_seq` and `besseli_seq_into` also
+  returned `Error::Overflow` for non-integer ν < 0 when |ν| was well above
+  |z|, although the result is representable (e.g. ν = −900.5 at z = 400 now
+  gives 1570.8; SciPy's `ive` returns NaN). The error remains where
+  K_|ν|(z) itself overflows (e.g. ν = −1500.7 at z = 600). For non-integer
+  ν < 0, unscaled results are unchanged, and scaled results for Re z > 0
   change within their existing accuracy.
-- Near the underflow limit, where Amos scales by 1/tol, exp(w) was computed
-  before the scale was applied instead of after exp(Re w), as in the Fortran.
-  A much smaller component (e.g. the imaginary part just off the real axis)
-  then went through the subnormal range and lost digits, and sequences carried
-  the error down by recurrence: I from ν = 0 at z = 0.475 + 1e-19i with n = 132
-  gave Im I₁ = 5.18e-20 instead of 5.43e-20. Results away from underflow are
-  unchanged bit for bit.
-- At z = 0, J, Y, and I with ν < 0 and |ν| beyond the range limit (~1.07e9
-  for f64, ~4.2e6 for f32) returned `Error::TotalPrecisionLoss` instead of
-  `Error::InvalidInput` at some orders where the function is infinite (e.g.
-  J and Y at ν = −1e10 − 0.3, I at ν = −1e10 − 0.5, and Y at integer
-  ν ≤ −2⁶³, which was treated as a non-integer order). Infinite values now give
-  `InvalidInput` for every |ν|, as documented; finite values (J and I at
-  integer orders, Y at negative half-integers) still give
-  `TotalPrecisionLoss` beyond the range limit, as J does for ν ≥ 0.
-- The `_seq` functions return `Error::InvalidInput` for a non-finite ν or z
-  before allocating the n values, instead of after, which could panic or
-  abort for a huge n.
+- Near the underflow limit, a much smaller component of a value (e.g. the
+  imaginary part just off the real axis) could lose digits: an internal
+  factor was formed in full before Amos's near-underflow rescaling, so its
+  smaller component passed through the subnormal range, whereas the Fortran
+  rescales the modulus first, as the crate now does. Sequences carried the
+  error down to lower orders by recurrence: the I sequence from ν = 0 at
+  z = 0.475 + 1e-19i with n = 132 gave Im I₁ = 5.18e-20 instead of
+  5.43e-20. Results away from underflow are unchanged bit for bit.
+- At z = 0, J, Y, and I with ν < 0 and |ν| beyond the range limit (about
+  1.07e9 for f64, 4.2e6 for f32) returned `Error::TotalPrecisionLoss` instead
+  of `Error::InvalidInput` at some orders where the function is infinite
+  (e.g. J and Y at ν = −1e10 − 0.3, I at ν = −1e10 − 0.5, and Y at integer
+  ν ≤ −2⁶³). Orders where the value is infinite now give
+  `Error::InvalidInput` for every |ν|, as documented; finite values (J and I
+  at integer orders, Y at negative half-integers) still give
+  `Error::TotalPrecisionLoss` beyond the range limit, as J and I do for
+  ν ≥ 0.
+- The `_seq` functions allocated the output `Vec` before rejecting a
+  non-finite ν or z with `Error::InvalidInput`, which could panic or abort
+  for a huge `n`; they now validate first.
 
 ### Removed
 
