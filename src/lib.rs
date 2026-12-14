@@ -5345,6 +5345,7 @@ mod seq_vec_tests {
     }
 
     type SeqPair<T> = (
+        &'static str,
         fn(T, Complex<T>, Scaling, usize) -> Result<BesselResult<T>, Error>,
         fn(T, Complex<T>, Scaling, &mut [Complex<T>]) -> Result<SeqInfo, Error>,
     );
@@ -5355,12 +5356,12 @@ mod seq_vec_tests {
     /// axis post-processing.
     fn check_seq_matches_seq_into<T: BesselFloat>() {
         let pairs: [SeqPair<T>; 6] = [
-            (besselj_seq, besselj_seq_into),
-            (bessely_seq, bessely_seq_into),
-            (besseli_seq, besseli_seq_into),
-            (besselk_seq, besselk_seq_into),
-            (hankel1_seq, hankel1_seq_into),
-            (hankel2_seq, hankel2_seq_into),
+            ("J", besselj_seq, besselj_seq_into),
+            ("Y", bessely_seq, bessely_seq_into),
+            ("I", besseli_seq, besseli_seq_into),
+            ("K", besselk_seq, besselk_seq_into),
+            ("H1", hankel1_seq, hankel1_seq_into),
+            ("H2", hankel2_seq, hankel2_seq_into),
         ];
         let c = |re: f64, im: f64| Complex::new(T::from_f64(re), T::from_f64(im));
         let bits = |v: &Complex<T>| {
@@ -5374,8 +5375,10 @@ mod seq_vec_tests {
             c(0.0, 2.5),
             c(0.0, -2.5),
         ];
-        for (seq, seq_into) in pairs {
-            for nu in [-5.3, -2.0, 0.0, 1.7] {
+        // ν < 0 takes each negative-order path: non-integer, integer, and
+        // half-integer (crossing zero, and all orders negative at n = 6)
+        for (name, seq, seq_into) in pairs {
+            for nu in [-5.3, -2.0, -2.5, -6.5, 0.0, 1.7] {
                 let nu = T::from_f64(nu);
                 for z in zs {
                     for scaling in [Scaling::Unscaled, Scaling::Exponential] {
@@ -5386,8 +5389,10 @@ mod seq_vec_tests {
                                 Ok(r) => {
                                     let info = expected.unwrap();
                                     assert!(
-                                        r.values.iter().map(bits).eq(out[..n].iter().map(bits)),
-                                        "nu={nu:?}, z={z:?}, {scaling:?}, n={n}: {:?} vs {:?}",
+                                        r.values.iter().map(bits).eq(out[..n].iter().map(bits))
+                                            && r.values.iter().all(|&v| finite(v)),
+                                        "{name}: nu={nu:?}, z={z:?}, {scaling:?}, n={n}: \
+                                         {:?} vs {:?}",
                                         r.values,
                                         &out[..n]
                                     );
