@@ -5343,13 +5343,17 @@ mod seq_vec_tests {
         );
     }
 
-    #[test]
-    fn seq_matches_seq_into() {
-        type Pair = (
-            fn(f64, Complex64, Scaling, usize) -> Result<BesselResult<f64>, Error>,
-            fn(f64, Complex64, Scaling, &mut [Complex64]) -> Result<SeqInfo, Error>,
-        );
-        let pairs: [Pair; 6] = [
+    type SeqPair<T> = (
+        fn(T, Complex<T>, Scaling, usize) -> Result<BesselResult<T>, Error>,
+        fn(T, Complex<T>, Scaling, &mut [Complex<T>]) -> Result<SeqInfo, Error>,
+    );
+
+    /// These sequences are short enough for one workspace chunk, so `_seq`
+    /// and `_seq_into` make the same Amos calls and agree bit for bit,
+    /// signed zeros included. The z on the four half-axes go through the
+    /// axis post-processing.
+    fn check_seq_matches_seq_into<T: BesselFloat>() {
+        let pairs: [SeqPair<T>; 6] = [
             (besselj_seq, besselj_seq_into),
             (bessely_seq, bessely_seq_into),
             (besseli_seq, besseli_seq_into),
@@ -5357,23 +5361,54 @@ mod seq_vec_tests {
             (hankel1_seq, hankel1_seq_into),
             (hankel2_seq, hankel2_seq_into),
         ];
-        let z = Complex64::new(1.5, -0.5);
+        let c = |re: f64, im: f64| Complex::new(T::from_f64(re), T::from_f64(im));
+        let bits = |v: &Complex<T>| {
+            let b = |x: T| x.to_f64().unwrap().to_bits();
+            (b(v.re), b(v.im))
+        };
+        let zs = [
+            c(1.5, -0.5),
+            c(2.5, 0.0),
+            c(-2.5, 0.0),
+            c(0.0, 2.5),
+            c(0.0, -2.5),
+        ];
         for (seq, seq_into) in pairs {
             for nu in [-5.3, -2.0, 0.0, 1.7] {
-                for n in [0, 1, 6] {
-                    let mut out = [Complex64::new(0.0, 0.0); 6];
-                    let expected = seq_into(nu, z, Scaling::Unscaled, &mut out[..n]);
-                    match seq(nu, z, Scaling::Unscaled, n) {
-                        Ok(r) => {
-                            let info = expected.unwrap();
-                            assert_eq!(r.values, &out[..n]);
-                            assert_eq!(r.underflow_count, info.underflow_count);
-                            assert_eq!(r.status, info.status);
+                let nu = T::from_f64(nu);
+                for z in zs {
+                    for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                        for n in [0, 1, 6] {
+                            let mut out = [c(0.0, 0.0); 6];
+                            let expected = seq_into(nu, z, scaling, &mut out[..n]);
+                            match seq(nu, z, scaling, n) {
+                                Ok(r) => {
+                                    let info = expected.unwrap();
+                                    assert!(
+                                        r.values.iter().map(bits).eq(out[..n].iter().map(bits)),
+                                        "nu={nu:?}, z={z:?}, {scaling:?}, n={n}: {:?} vs {:?}",
+                                        r.values,
+                                        &out[..n]
+                                    );
+                                    assert_eq!(r.underflow_count, info.underflow_count);
+                                    assert_eq!(r.status, info.status);
+                                }
+                                Err(e) => assert_eq!(Err(e), expected),
+                            }
                         }
-                        Err(e) => assert_eq!(Err(e), expected),
                     }
                 }
             }
         }
+    }
+
+    #[test]
+    fn seq_matches_seq_into_f64() {
+        check_seq_matches_seq_into::<f64>();
+    }
+
+    #[test]
+    fn seq_matches_seq_into_f32() {
+        check_seq_matches_seq_into::<f32>();
     }
 }
