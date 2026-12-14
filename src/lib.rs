@@ -2503,9 +2503,9 @@ mod scaling_tests {
 
     /// Compare scaled with exp(c)·unscaled, formed in log space so neither
     /// the factor nor the product overflows. Pairs where either value fails,
-    /// is non-finite, or lies below `floor` (underflow handling) are skipped,
-    /// except that scaled I must not fail where unscaled I succeeds and
-    /// exp(c)·unscaled lies in `inside` (well within the range, clear of
+    /// has a non-finite norm, or lies below `floor` (underflow handling) are
+    /// skipped, except that scaled I must not fail where unscaled I succeeds
+    /// and exp(c)·unscaled lies in `inside` (well within the range, clear of
     /// Amos's approximate overflow and underflow tests). Only I is held to
     /// this: the scaled paths of J, Y, K, and H fail in places where the
     /// unscaled ones succeed, as in the Fortran (e.g. ZBESK with KODE = 2 at
@@ -4721,8 +4721,8 @@ mod seq_tests {
     /// of the call, so a single value can report `Overflow` where a sequence
     /// that contains it succeeds (as in the Fortran, e.g. f32 K at ν = 10.5
     /// alone vs. from ν = 7.5 with n = 9, z = 90·e^{-2.6i}). Elements whose
-    /// single value is an error, non-finite, or below 1e3 times the smallest
-    /// normal number are skipped.
+    /// single value is an error, has a non-finite norm, or lies below 1e3
+    /// times the smallest normal number are skipped.
     fn check_seq_grid<T: BesselFloat>(
         nus: &[f64],
         radii: &[f64],
