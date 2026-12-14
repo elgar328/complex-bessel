@@ -2746,13 +2746,20 @@ mod airy_identity_tests {
     #[test]
     fn biry_matches_connection_formula_f64() {
         // Observed up to ~1.7e-13; a sign or branch error in Bi gives O(1).
-        check_connection::<f64>(&[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0, 101.0], 1e-11);
+        // r = 106 reaches ZBIRY's SFAC and IFLAG = 1 in an Ai term (arg z =
+        // ±π/12, ±7π/12, ±3π/4). At r = 101 every point with |Re ζ| ≥ ALIM
+        // needs Ai at arg = ±2π/3, which returns Overflow, so it is skipped.
+        // IFLAG = 2 terms are too small here to show.
+        check_connection::<f64>(
+            &[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0, 101.0, 106.0],
+            1e-11,
+        );
     }
 
     #[test]
     fn biry_matches_connection_formula_f32() {
-        // Observed up to ~4e-6.
-        check_connection::<f32>(&[0.3, 0.9, 1.5, 3.0, 8.0, 15.0, 22.0], 1e-4);
+        // Observed up to ~7e-6. As in f64, r = 23 reaches SFAC and IFLAG = 1.
+        check_connection::<f32>(&[0.3, 0.9, 1.5, 3.0, 8.0, 15.0, 22.0, 23.0], 1e-4);
     }
 
     /// Ai·Bi′ − Ai′·Bi = f/π with f = 1 (unscaled) or exp(ζ − |Re ζ|)
@@ -2801,9 +2808,11 @@ mod airy_identity_tests {
     #[test]
     fn airy_wronskian_f64() {
         // Observed up to ~3e-14 (r = 8).
-        // r = 101 reaches the IFLAG rescaling (|Re ζ| ≥ ALIM); at r = 150, past
-        // the unscaled overflow limit (|z| ≈ 103), mostly the scaled form is
-        // compared.
+        // r = 101 reaches ZAIRY's IFLAG = 2 and ZBIRY's SFAC on +x, where W is
+        // comparable to the products. No IFLAG = 1 point is compared (at
+        // r = 101 only arg ±2π/3 qualifies, where Ai returns Overflow); the
+        // scaled and connection tests cover it. At r = 150, past the unscaled
+        // overflow limit (|z| ≈ 103), mostly the scaled form is compared.
         check_wronskian::<f64>(
             &[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0, 101.0, 150.0],
             1e-12,
@@ -2813,7 +2822,9 @@ mod airy_identity_tests {
     #[test]
     fn airy_wronskian_f32() {
         // Observed up to ~1.8e-5 (r = 30).
-        // r = 30 is past the unscaled overflow limit (|z| ≈ 24).
+        // r = 30 is past the unscaled overflow limit (|z| ≈ 24). Its IFLAG = 1
+        // points (arg ±π/2, ±5π/6) lie where the products cancel, so a factor
+        // shared by Ai and Ai′ does not show there.
         check_wronskian::<f32>(&[0.3, 0.9, 1.5, 3.0, 8.0, 15.0, 22.0, 30.0], 1e-4);
     }
 }
