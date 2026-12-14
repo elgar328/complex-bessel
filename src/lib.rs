@@ -3664,7 +3664,7 @@ mod axis_tests {
     /// positive real axis (a different Amos path, reflected with cospi for
     /// ν < 0), skipping x next to zeros of Y_ν. Amos's own Re Y_ν(−x) fails
     /// 248 of these f64 checks, with relative errors up to 0.8 (f32: 0.9).
-    fn check_y_neg_axis<T: BesselFloat + core::fmt::Display>(
+    fn check_y_neg_axis<T: BesselFloat>(
         nus: &[f64],
         deltas: &[f64],
         fracs: &[f64],
@@ -3731,11 +3731,7 @@ mod axis_tests {
     /// Y_μ(x) comes from the sequence on the positive real axis (the same
     /// orders); x next to zeros of Y_μ is skipped. Returns the number of
     /// checked elements whose order is not a float.
-    fn check_y_neg_seq_orders<T: BesselFloat + core::fmt::Display>(
-        nus: &[f64],
-        xs: &[f64],
-        tol: f64,
-    ) -> usize {
+    fn check_y_neg_seq_orders<T: BesselFloat>(nus: &[f64], xs: &[f64], tol: f64) -> usize {
         const N: usize = 30;
         let czero = Complex::new(T::zero(), T::zero());
         let (mut neg, mut pos, mut jpos) = ([czero; N], [czero; N], [czero; N]);
@@ -3795,11 +3791,7 @@ mod axis_tests {
     /// i(c·J − s·Y)) with (s, c) = (sin, cos)(μπ/2), x < μ: next to an
     /// integer μ one of s, c nearly vanishes. They come from those of base/2
     /// by p quarter turns; J and Y from sequences on the positive real axis.
-    fn check_k_imag_seq_orders<T: BesselFloat + core::fmt::Display>(
-        nus: &[f64],
-        xs: &[f64],
-        tol: f64,
-    ) -> usize {
+    fn check_k_imag_seq_orders<T: BesselFloat>(nus: &[f64], xs: &[f64], tol: f64) -> usize {
         const N: usize = 30;
         let czero = Complex::new(T::zero(), T::zero());
         let (mut k, mut ypos, mut jpos) = ([czero; N], [czero; N], [czero; N]);
@@ -3910,7 +3902,7 @@ mod axis_tests {
     #[test]
     fn axis_neg_next_to_zeros() {
         type Case = (char, f64, f64, usize);
-        fn check<T: BesselFloat + core::fmt::Display>(cases: &[Case]) {
+        fn check<T: BesselFloat>(cases: &[Case]) {
             let czero = Complex::new(T::zero(), T::zero());
             let mut buf = [czero; 45];
             for &(kind, nu, x, k) in cases {
@@ -5178,7 +5170,7 @@ mod seq_vec_tests {
     /// with n = usize::MAX, allocating first would panic in `vec!`.
     #[test]
     fn seq_rejects_non_finite_arguments_before_allocating() {
-        fn check<T: BesselFloat + core::fmt::Debug>() {
+        fn check<T: BesselFloat>() {
             type Seq<T> = fn(T, Complex<T>, Scaling, usize) -> Result<BesselResult<T>, Error>;
             let fns: [Seq<T>; 6] = [
                 besselj_seq,

@@ -24,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** `BesselFloat` is sealed: it is implemented for `f32` and `f64`
   only and can no longer be implemented outside the crate. Generic code
   bounded by `BesselFloat` keeps all `num_traits::Float` methods.
+- **Breaking:** `BesselFloat` also requires `Display`, `Send`, and `Sync`, so
+  generic code bounded by it can format values with `{}` and use them across
+  threads without extra bounds. A method call `x.fmt(f)` on a generic
+  `x: T` with `T: BesselFloat` is now ambiguous between `Debug` and `Display`;
+  write `Debug::fmt(&x, f)` instead.
 - **Breaking:** `Error`, `Accuracy`, `SeqInfo`, `AiryResult`, and
   `BesselResult` are `#[non_exhaustive]`, so variants and fields can be added
   without a breaking release. A `match` on `Error` or `Accuracy` needs a `_`

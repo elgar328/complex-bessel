@@ -9,9 +9,13 @@ use num_traits::Float;
 /// Implemented for `f64` and `f32` only. The trait is sealed: it cannot be
 /// implemented outside this crate, and the machine constants the Amos
 /// algorithm needs are internal. Generic code bounded by `BesselFloat` can
-/// use all [`Float`] methods.
+/// use all [`Float`] methods, format values with `{}` and `{:?}`, and send
+/// or share them across threads (`Send + Sync`).
 #[allow(private_bounds)] // `Sealed` is crate-private on purpose
-pub trait BesselFloat: Float + core::fmt::Debug + 'static + Sealed {}
+pub trait BesselFloat:
+    Float + core::fmt::Debug + core::fmt::Display + Send + Sync + 'static + Sealed
+{
+}
 
 impl BesselFloat for f64 {}
 impl BesselFloat for f32 {}
@@ -47,6 +51,17 @@ impl BesselFloat for f32 {}
 ///     x.mul_add(x, T::epsilon())
 /// }
 /// assert_eq!(f(2.0_f64), 4.0 + f64::EPSILON);
+/// ```
+///
+/// It also gives `Display`, `Send`, and `Sync`:
+///
+/// ```
+/// fn f<T: complex_bessel::BesselFloat>(x: T) -> String {
+///     let shared = std::sync::Arc::new(x);
+///     let s = std::sync::Arc::clone(&shared);
+///     std::thread::spawn(move || format!("{}", *s)).join().unwrap()
+/// }
+/// assert_eq!(f(0.5_f64), "0.5");
 /// ```
 ///
 /// The `machine` and `types` modules are private; their public items are
