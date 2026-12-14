@@ -2098,7 +2098,6 @@ fn seq_helper<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
@@ -2107,7 +2106,6 @@ fn seq_helper<T: BesselFloat>(
 /// let result = besselj_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 0.7652).abs() < 1e-3); // J_0(1) ≈ 0.7652
-/// # }
 /// ```
 ///
 /// # Errors
@@ -2146,7 +2144,6 @@ pub fn besselj_seq<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
@@ -2155,7 +2152,6 @@ pub fn besselj_seq<T: BesselFloat>(
 /// let result = bessely_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 0.0883).abs() < 1e-3); // Y_0(1) ≈ 0.0883
-/// # }
 /// ```
 ///
 /// # Errors
@@ -2194,7 +2190,6 @@ pub fn bessely_seq<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
@@ -2203,7 +2198,6 @@ pub fn bessely_seq<T: BesselFloat>(
 /// let result = besseli_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 1.2661).abs() < 1e-3); // I_0(1) ≈ 1.2661
-/// # }
 /// ```
 ///
 /// # Errors
@@ -2242,7 +2236,6 @@ pub fn besseli_seq<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
@@ -2251,7 +2244,6 @@ pub fn besseli_seq<T: BesselFloat>(
 /// let result = besselk_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 0.4211).abs() < 1e-3); // K_0(1) ≈ 0.4211
-/// # }
 /// ```
 ///
 /// # Errors
@@ -2288,7 +2280,6 @@ pub fn besselk_seq<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
@@ -2297,7 +2288,6 @@ pub fn besselk_seq<T: BesselFloat>(
 /// let result = hankel1_seq(0.0, z, Scaling::Unscaled, 2).unwrap();
 /// assert_eq!(result.values.len(), 2);
 /// assert!((result.values[0].im - 0.0883).abs() < 1e-3); // Im = Y_0(1) ≈ 0.0883
-/// # }
 /// ```
 ///
 /// # Errors
@@ -2334,7 +2324,6 @@ pub fn hankel1_seq<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
@@ -2343,7 +2332,6 @@ pub fn hankel1_seq<T: BesselFloat>(
 /// let result = hankel2_seq(0.0, z, Scaling::Unscaled, 2).unwrap();
 /// assert_eq!(result.values.len(), 2);
 /// assert!((result.values[0].im + 0.0883).abs() < 1e-3); // Im = -Y_0(1) ≈ -0.0883
-/// # }
 /// ```
 ///
 /// # Errors
