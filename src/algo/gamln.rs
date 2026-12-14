@@ -131,9 +131,8 @@ pub(crate) fn gamln<T: BesselFloat>(z: T) -> Result<T, Error> {
         }
     }
 
-    // D1MACH(4) = B^(2-T) = 2 * MACH_EPSILON for binary IEEE 754
-    let two = T::from_f64(2.0);
-    let wdtol = (two * T::MACH_EPSILON).max(T::from_f64(0.5e-18));
+    // WDTOL = max(D1MACH(4), 0.5e-18); D1MACH(4) = B^(1-T) = MACH_EPSILON
+    let wdtol = T::MACH_EPSILON.max(T::from_f64(0.5e-18));
 
     // Compute ZMIN: minimum argument for asymptotic convergence
     // R1M5 = D1MACH(5) = log10(2)

@@ -71,7 +71,7 @@ pub(crate) fn zacon<T: BesselFloat>(
     }
 
     // CSPN = exp(fnu*pi*i) with precision preservation (Fortran lines 4231-4239)
-    // Safety: fnu is finite and < ~1e15 per upper-interface checks
+    // Safety: fnu + n - 1 <= aa < i32::MAX per the upper-interface range check
     let inu = fnu.to_i32().unwrap();
     let arg = (fnu - T::from_f64(inu as f64)) * sgn;
     let mut cspn = Complex::new(arg.cos(), arg.sin());
@@ -90,14 +90,13 @@ pub(crate) fn zacon<T: BesselFloat>(
     // the "unused" first assignment mirrors the Fortran initialization pattern.
     #[allow(unused_assignments)]
     let mut sc1 = czero;
-    #[allow(unused_assignments)]
     let mut sc2 = czero;
 
     if kode != Scaling::Unscaled {
         let s1s2_out = zs1s2(zn, c1, c2, ascle, alim, iuf);
         c1 = s1s2_out.s1;
         c2 = s1s2_out.s2;
-        nz += s1s2_out.nz as usize;
+        nz += s1s2_out.nz;
         iuf = s1s2_out.iuf;
     }
 
@@ -118,7 +117,7 @@ pub(crate) fn zacon<T: BesselFloat>(
         let s1s2_out = zs1s2(zn, c1, c2, ascle, alim, iuf);
         c1 = s1s2_out.s1;
         c2 = s1s2_out.s2;
-        nz += s1s2_out.nz as usize;
+        nz += s1s2_out.nz;
         sc2 = c1;
         iuf = s1s2_out.iuf;
     }
@@ -169,7 +168,7 @@ pub(crate) fn zacon<T: BesselFloat>(
             let s1s2_out = zs1s2(zn, c1, c2, ascle, alim, iuf);
             c1 = s1s2_out.s1;
             c2 = s1s2_out.s2;
-            nz += s1s2_out.nz as usize;
+            nz += s1s2_out.nz;
             sc1 = sc2;
             sc2 = c1;
             iuf = s1s2_out.iuf;

@@ -14,7 +14,7 @@ jobs:
     name: Test (stable)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -29,17 +29,33 @@ jobs:
       - name: Clippy (no_std)
         run: cargo clippy --all-targets --no-default-features -- -D warnings
 
+      - name: Docs
+        run: cargo doc --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+      - name: Docs (no_std)
+        run: cargo doc --no-deps --no-default-features
+        env:
+          RUSTDOCFLAGS: -D warnings
+
       - name: Test (std, default)
         run: cargo test
 
       - name: Test (no_std)
         run: cargo test --no-default-features
 
+      - name: Example (std)
+        run: cargo run --example basic
+
+      - name: Example (no_std)
+        run: cargo run --example seq_into --no-default-features
+
   msrv:
     name: MSRV (1.85)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.85"
@@ -47,3 +63,6 @@ jobs:
 
       - name: Test (default features)
         run: cargo test
+
+      - name: Test (no_std)
+        run: cargo test --no-default-features

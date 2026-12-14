@@ -4,22 +4,22 @@
 //! Computes I(fnu, z) for |z| > max(RL, fnu²/2).
 
 #![allow(clippy::excessive_precision)]
-#![allow(clippy::approx_constant)]
 #![allow(clippy::too_many_arguments)]
 
 use num_complex::Complex;
 
 use crate::algo::constants::PI;
 use crate::machine::BesselFloat;
-use crate::types::Scaling;
+use crate::types::{Error, Scaling};
 use crate::utils::{mul_add, mul_add_scalar, reciprocal_z, zabs, zdiv_by_norm};
 
 /// Asymptotic expansion of I Bessel function for large |z|.
 ///
-/// Returns (y, nz) where:
-/// - nz = 0: normal return
-/// - nz = -1: overflow on KODE=1
-/// - nz = -2: convergence failure
+/// Writes the values to `y`.
+///
+/// # Errors
+/// - [`Error::Overflow`]: exp(z) overflows on KODE=1 (Fortran NZ = -1)
+/// - [`Error::ConvergenceFailure`]: the series did not converge (Fortran NZ = -2)
 pub(crate) fn zasyi<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -29,7 +29,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> i32 {
+) -> Result<(), Error> {
     let zero = T::zero();
     let one = T::one();
     let eight = T::from_f64(8.0);
@@ -41,7 +41,6 @@ pub(crate) fn zasyi<T: BesselFloat>(
 
     let n = y.len();
     // Note: caller (zbinu) already zeroes the output buffer.
-    let nz: i32 = 0;
 
     let az = zabs(z);
     let arm = T::from_f64(1.0e3) * T::MACH_TINY;
@@ -61,7 +60,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
 
     if cz.re.abs() > elim {
         // Overflow (Fortran label 100, line 3972)
-        return -1;
+        return Err(Error::Overflow);
     }
 
     let dnu2 = dfnu0 + dfnu0;
@@ -85,7 +84,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
     let mut p1 = czero;
     if z.im != zero {
         // Compute exp(pi*(0.5+fnu+n-il)*i) minimizing precision loss
-        // Safety: fnu is finite and < ~1e15 per upper-interface checks
+        // Safety: fnu + n - 1 <= aa < i32::MAX per the upper-interface range check
         let inu = fnu.to_i32().unwrap();
         let arg = (fnu - T::from_f64(inu as f64)) * pi;
         let inu_adj = inu + n as i32 - il as i32;
@@ -101,7 +100,6 @@ pub(crate) fn zasyi<T: BesselFloat>(
     }
 
     // Main asymptotic expansion loop (Fortran DO 70, lines 3897-3948)
-    let mut dfnu_val = dfnu0;
     for k in 0..il {
         let sqk0 = fdn - one;
         let atol = s * sqk0.abs();
@@ -136,7 +134,7 @@ pub(crate) fn zasyi<T: BesselFloat>(
 
         if !converged {
             // Convergence failure (Fortran label 110, line 3975)
-            return -2;
+            return Err(Error::ConvergenceFailure);
         }
 
         // Label 50: combine CS1 and CS2 (Fortran lines 3931-3947)
@@ -147,28 +145,23 @@ pub(crate) fn zasyi<T: BesselFloat>(
         }
 
         // Update fdn, negate p1, store result (Fortran lines 3942-3947)
-        fdn = fdn + eight * dfnu_val + T::from_f64(4.0);
+        fdn = fdn + eight * dfnu0 + T::from_f64(4.0);
         p1 = -p1;
         // M = N - IL + K + 1 (Fortran 1-based) → 0-based: n - il + k
         let m = n - il + k;
         y[m] = s2 * ak1;
-
-        if k == 0 {
-            dfnu_val = dfnu_val + one; // For next iteration (il=2)
-        }
     }
 
-    // Forward recurrence for remaining terms (Fortran lines 3949-3970)
+    // Backward recurrence (decreasing order) for the remaining terms (Fortran lines 3949-3970)
     if n <= 2 {
-        return nz;
+        return Ok(());
     }
 
-    let nn = n;
-    let mut k_idx: isize = nn as isize - 3;
-    let mut ak_rec = T::from_f64((nn - 2) as f64);
+    let mut k_idx: isize = n as isize - 3;
+    let mut ak_rec = T::from_f64((n - 2) as f64);
     let rz = reciprocal_z(z);
 
-    for _ in 2..nn {
+    for _ in 2..n {
         let ki = k_idx as usize;
         y[ki] = mul_add_scalar(rz * y[ki + 1], ak_rec + fnu, y[ki + 2]);
         ak_rec = ak_rec - one;
@@ -178,10 +171,10 @@ pub(crate) fn zasyi<T: BesselFloat>(
     if deferred_exp {
         // Multiply by exp(cz) (Fortran lines 3964-3970)
         let cz_exp = cz.exp();
-        for y_item in y.iter_mut().take(nn) {
+        for y_item in y.iter_mut() {
             *y_item = *y_item * cz_exp;
         }
     }
 
-    nz
+    Ok(())
 }

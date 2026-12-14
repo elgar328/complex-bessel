@@ -1,5 +1,4 @@
 use complex_bessel::*;
-use num_complex::Complex;
 
 fn main() {
     let z = Complex::new(1.0_f64, 2.0);
@@ -44,7 +43,7 @@ fn main() {
 
     // -- Sequence computation --
     println!("\n=== Sequence: K_0, K_1, K_2 ===");
-    let seq = besselk_seq(0.0, z, 3, Scaling::Unscaled).unwrap();
+    let seq = besselk_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
     for (j, val) in seq.values.iter().enumerate() {
         println!("  K_{j}({z}) = {val}");
     }

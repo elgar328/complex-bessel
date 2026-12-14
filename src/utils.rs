@@ -1,10 +1,13 @@
-//! Overflow-safe complex arithmetic utilities.
-//!
-//! Translations of Amos ZABS and ZDIV from TOMS 644.
+//! Numeric helpers shared by the algorithm modules: overflow-safe complex
+//! absolute value (Amos ZABS) and division (Smith's algorithm, plus the
+//! Fortran ZDIV form used by `zasyi`), complex FMA, scaled exponential,
+//! `sinpi`/`cospi`, the sequence workspace, and the argument and range
+//! checks of the upper interfaces.
 
 use num_complex::Complex;
 
-use crate::machine::BesselFloat;
+use crate::machine::{BesselFloat, Sealed};
+use crate::types::{Accuracy, Error};
 
 /// Length of the stack workspace of the `_seq_into` functions (1 KB for f64).
 ///
@@ -20,7 +23,7 @@ pub(crate) const SEQ_WORKSPACE: usize = 64;
 pub(crate) enum Workspace<'a, T: BesselFloat> {
     /// A `SEQ_WORKSPACE` array on the stack; long sequences go in chunks.
     Stack,
-    /// A heap buffer of the full length; every function is one Amos call.
+    /// A heap buffer long enough that every function is one Amos call.
     #[cfg(feature = "std")]
     Heap,
     /// A given buffer (part of an outer workspace, or a length chosen by
@@ -29,7 +32,7 @@ pub(crate) enum Workspace<'a, T: BesselFloat> {
 }
 
 /// Run `f` with the workspace described by `ws`; `len` is the length a heap
-/// buffer needs to cover the whole sequence.
+/// buffer needs for one Amos call per function.
 #[inline]
 #[cfg_attr(not(feature = "std"), allow(unused_variables))]
 pub(crate) fn with_workspace<T: BesselFloat, R>(
@@ -57,7 +60,7 @@ fn with_stack_workspace<T: BesselFloat, R>(f: impl FnOnce(&mut [Complex<T>]) -> 
 /// Fused multiply-add for Complex: `s * a + b`.
 ///
 /// Uses hardware FMA (std) or plain arithmetic (no_std) via
-/// [`BesselFloat::fma`], avoiding the slow software FMA in libm
+/// [`Sealed::fma`], avoiding the slow software FMA in libm
 /// that `num_complex::Complex::mul_add` would invoke under `no_std`.
 #[inline]
 pub(crate) fn mul_add<T: BesselFloat>(s: Complex<T>, a: Complex<T>, b: Complex<T>) -> Complex<T> {
@@ -65,15 +68,15 @@ pub(crate) fn mul_add<T: BesselFloat>(s: Complex<T>, a: Complex<T>, b: Complex<T
     // re = s.re*a.re - s.im*a.im + b.re
     // im = s.re*a.im + s.im*a.re + b.im
     Complex::new(
-        BesselFloat::fma(s.re, a.re, b.re) - s.im * a.im,
-        BesselFloat::fma(s.re, a.im, BesselFloat::fma(s.im, a.re, b.im)),
+        Sealed::fma(s.re, a.re, b.re) - s.im * a.im,
+        Sealed::fma(s.re, a.im, Sealed::fma(s.im, a.re, b.im)),
     )
 }
 
 /// Fused multiply-add for Complex × scalar: `s * a + b`.
 ///
 /// More efficient than full complex `mul_add` — no cross-term multiplications.
-/// Uses hardware FMA (std) or plain arithmetic (no_std) via [`BesselFloat::fma`].
+/// Uses hardware FMA (std) or plain arithmetic (no_std) via [`Sealed::fma`].
 #[inline]
 pub(crate) fn mul_add_scalar<T: BesselFloat>(s: Complex<T>, a: T, b: Complex<T>) -> Complex<T> {
     Complex::new(s.re.fma(a, b.re), s.im.fma(a, b.im))
@@ -89,6 +92,17 @@ pub(crate) fn mul_i<T: BesselFloat>(c: Complex<T>) -> Complex<T> {
 #[inline]
 pub(crate) fn mul_neg_i<T: BesselFloat>(c: Complex<T>) -> Complex<T> {
     Complex::new(c.im, -c.re)
+}
+
+/// `exp(w)·s` with the scale applied to the modulus first, as the Fortran does
+/// (`STR = DEXP(WR)*S; WR = STR*DCOS(WI); WI = STR*DSIN(WI)`).
+///
+/// Near underflow `s` is 1/tol, and `exp(w)` computed first would round its
+/// smaller component into the subnormal range before the scale lifts it.
+#[inline]
+pub(crate) fn exp_scaled<T: BesselFloat>(w: Complex<T>, s: T) -> Complex<T> {
+    let a = w.re.exp() * s;
+    Complex::new(a * w.im.cos(), a * w.im.sin())
 }
 
 /// Overflow-safe complex absolute value.
@@ -173,8 +187,8 @@ pub(crate) fn reciprocal_z<T: BesselFloat>(z: Complex<T>) -> Complex<T> {
 ///
 /// Reduces the argument modulo 2 first, so `sinpi(n)` is exactly 0 for
 /// any integer `n`, and `sinpi(n + 0.5)` is exactly ±1. This avoids the
-/// catastrophic rounding errors of `(x * PI).sin()` when x is a
-/// half-integer (e.g. `sin(1.5 * PI)` = −1.837e-16 instead of 0).
+/// rounding errors of `(x * PI).sin()` when x is an integer
+/// (e.g. `sin(PI)` = 1.22e-16 instead of 0).
 ///
 /// Algorithm follows scipy/xsf: reduce to [0, 0.5], use symmetry.
 #[inline]
@@ -277,6 +291,41 @@ pub(crate) fn cospi<T: BesselFloat>(x: T) -> T {
         ((r - one_half) * pi).sin()
     } else {
         ((two - r) * pi).cos()
+    }
+}
+
+/// Argument checks of the Bessel upper interfaces (Fortran IERR=1): n ≥ 1,
+/// ν ≥ 0, finite z and ν. K, H and Y also reject z = 0 themselves.
+///
+/// Non-finite values must not get further: NaN passes every ordered
+/// comparison, then panics at `to_i32()` deep in the algorithm chain.
+#[inline]
+pub(crate) fn check_args<T: BesselFloat>(z: Complex<T>, fnu: T, n: usize) -> Result<(), Error> {
+    if n < 1 || fnu < T::zero() || !z.re.is_finite() || !z.im.is_finite() || !fnu.is_finite() {
+        return Err(Error::InvalidInput);
+    }
+    Ok(())
+}
+
+/// Range limit AA = min(0.5/TOL, I1MACH(9)·0.5) of the upper interfaces, with
+/// I1MACH(9) = 2^31 − 1, so the cap is 2^30 − 0.5. The Airy functions test
+/// |z| against AA^(2/3).
+#[inline]
+pub(crate) fn range_limit<T: BesselFloat>() -> T {
+    (T::from_f64(0.5) / T::tol()).min(T::from_f64(1073741823.5))
+}
+
+/// Range test of the upper interfaces: `x` (|z|, or the larger of |z| and the
+/// highest order) above `aa` loses all significant digits (IERR=4), above
+/// sqrt(aa) more than half of them (IERR=3).
+#[inline]
+pub(crate) fn range_accuracy<T: BesselFloat>(x: T, aa: T) -> Result<Accuracy, Error> {
+    if x > aa {
+        Err(Error::TotalPrecisionLoss)
+    } else if x > aa.sqrt() {
+        Ok(Accuracy::Reduced)
+    } else {
+        Ok(Accuracy::Normal)
     }
 }
 

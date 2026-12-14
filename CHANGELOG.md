@@ -7,6 +7,86 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-15
+
+### Added
+
+- `Complex` is re-exported from num-complex, so `use complex_bessel::*;` is
+  enough to call the functions without depending on num-complex directly.
+  It is the same type, so code that uses num-complex 0.4 directly is
+  unaffected.
+
+### Changed
+
+- **Breaking:** the `_seq` functions take `scaling` before `n`, as in
+  `besselj_seq(nu, z, scaling, n)`, matching
+  `besselj_seq_into(nu, z, scaling, out)`. Calls with the old order do not
+  compile (`n` is a `usize`, `scaling` a `Scaling`).
+- **Breaking:** `BesselFloat` is sealed: it is implemented for `f32` and `f64`
+  only and can no longer be implemented outside the crate. Generic code
+  bounded by `BesselFloat` keeps all `num_traits::Float` methods.
+- **Breaking:** `BesselFloat` now requires `Display`, `Send`, and `Sync`, so
+  generic code bounded by it can format values with `{}` and use them across
+  threads without extra bounds. A method call `x.fmt(f)` on a generic
+  `x: T` with `T: BesselFloat` is now ambiguous between `Debug` and `Display`;
+  write `Debug::fmt(&x, f)` instead.
+- **Breaking:** `Error`, `Accuracy`, `SeqInfo`, `AiryResult`, and
+  `BesselResult` are `#[non_exhaustive]`, so variants and fields can be added
+  without a breaking release. A `match` on `Error` or `Accuracy` needs a `_`
+  arm, and the result structs can no longer be built with a struct literal or
+  destructured without `..`; reading their fields is unchanged.
+- `AiryResult` and `BesselResult` no longer require `T: BesselFloat` in their
+  definitions, so generic code that only stores or passes them needs no
+  bound.
+- The `Display` message of `Error::InvalidInput` now names its causes
+  (non-finite argument, z = 0 where the function is infinite, or empty
+  sequence) instead of "check z and nu constraints".
+- Values at large orders (ν above about 86 for f64, 34 for f32) are about 5%
+  faster to compute for I and K near the imaginary axis and for J, Y, and H
+  near the real axis, and about 13% faster for sequences of K with Re z < 0,
+  H⁽¹⁾ with Im z < 0, and H⁽²⁾ with Im z > 0. Results are unchanged bit for
+  bit.
+
+### Fixed
+
+- `besseli_scaled` (and `besseli_seq` / `besseli_seq_into` with
+  `Scaling::Exponential`) returned wrong values for non-integer ν < 0 when
+  Re z exceeded about 354 (f64) or 44 (f32), e.g. ν = −800.5 at z = 400 gave
+  9.3e-290 instead of 1.4e-62. SciPy's `ive` and Julia's `besselix` return
+  the same wrong value.
+- `besseli_scaled` (and scaled `besseli_seq` / `besseli_seq_into`) also
+  returned `Error::Overflow` for non-integer ν < 0 when |ν| was well above
+  |z| even though the result is representable (e.g. ν = −900.5 at z = 400 now
+  gives 1570.8; SciPy's `ive` returns NaN). `Error::Overflow` is still
+  returned where K_|ν|(z) in the reflection formula itself overflows (e.g.
+  ν = −1500.7 at z = 600). Scaled results for non-integer ν < 0 with Re z > 0
+  may differ in the last digits (within existing accuracy).
+- Near the underflow limit, a much smaller component of a value (e.g. the
+  imaginary part just off the real axis) could lose digits, and sequences
+  carried the error down to lower orders: the I sequence from ν = 0 at
+  z = 0.475 + 1e-19i with n = 132 gave Im I₁ = 5.18e-20 instead of 5.43e-20.
+  Results away from underflow are unchanged bit for bit.
+- At z = 0, J, Y, and I with ν < 0 beyond the range limit (|ν| above about
+  1.07e9 for f64, 4.2e6 for f32) returned `Error::TotalPrecisionLoss` instead
+  of `Error::InvalidInput` at some orders where the function is infinite
+  (e.g. J at ν = −1e10 − 0.3). Infinite values now always give
+  `Error::InvalidInput`; finite ones (J and I at integer orders, Y at negative
+  half-integers) still give `Error::TotalPrecisionLoss`.
+- The `_seq` functions allocated the output `Vec` before rejecting a
+  non-finite ν or z with `Error::InvalidInput`, which could panic or abort
+  for a huge `n`; they now validate first.
+
+### Removed
+
+- **Breaking:** the Amos machine constants and helpers of `BesselFloat`
+  (`MACH_EPSILON`, `MACH_TINY`, `MACH_HUGE`, `MACH_DIGITS`, `MACH_MIN_EXP`,
+  `MACH_MAX_EXP`, `from_f64`, `tol`, `fnul`, `rl`, `elim`, `alim`, `fma`) are
+  no longer public. To convert an `f64` in generic code, use
+  `num_traits::cast(x)` or `<T as NumCast>::from(x)` (both return an
+  `Option`).
+- **Breaking:** the `machine` and `types` module paths. Their public items are
+  available at the crate root (e.g. `complex_bessel::Error`), as before.
+
 ## [0.5.0] - 2026-11-15
 
 ### Added
@@ -227,7 +307,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Provide sequence computation (`_seq` variants) for consecutive orders.
 - Support `no_std` with 3-tier feature flags (`no_std` / `alloc` / `std`).
 
-[Unreleased]: https://github.com/elgar328/complex-bessel/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/elgar328/complex-bessel/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/elgar328/complex-bessel/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/elgar328/complex-bessel/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/elgar328/complex-bessel/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/elgar328/complex-bessel/compare/v0.3.0...v0.4.0

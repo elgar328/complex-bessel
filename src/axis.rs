@@ -548,31 +548,68 @@ mod tests {
     use super::*;
 
     /// sin and cos of 1.5πm where 1.5·m is not representable and lies next
-    /// to an integer: the naive product rounds onto the integer (sin = 0).
+    /// to an integer or a half-integer: the naive product rounds onto it and
+    /// loses the small component. f32 against sinpi/cospi of the exact
+    /// product in f64; f64 by splitting off the integer part (below).
     #[test]
     fn sincospi_three_halves_keeps_the_rounding() {
-        // (m, sin(1.5πm), cos(1.5πm)) from mpmath with the exact product
-        let cases = [
-            (2.6666666666666665f64, -6.975736996017264e-16, 1.0),
-            (3.3333333333333335, -6.975736996017264e-16, -1.0),
-            (67.33333333333333, 2.2322358387255244e-14, -1.0),
-        ];
-        for (m, s, c) in cases {
+        let mut inexact = 0;
+        for k in 1..3000 {
+            // 1.5·m ≈ k/2
+            let m = k as f32 / 3.0;
+            let p = 1.5 * f64::from(m);
+            if f64::from(1.5 * m) != p {
+                inexact += 1;
+            }
             let (gs, gc) = sincospi_three_halves(m);
-            assert!(
-                ((gs - s) / s).abs() < 1e-12,
-                "sin(1.5π·{m}) = {gs:e}, expected {s:e}"
-            );
-            assert!(
-                (gc - c).abs() < 1e-15,
-                "cos(1.5π·{m}) = {gc:e}, expected {c:e}"
-            );
+            for (got, expected) in [(gs, sinpi(p)), (gc, cospi(p))] {
+                let err = (f64::from(got) - expected).abs();
+                assert!(
+                    err <= 4.0 * f64::from(f32::EPSILON) * expected.abs(),
+                    "m={m}: {got:e}, expected {expected:e}"
+                );
+            }
         }
-        // Representable products are unchanged
-        for m in [0.3f64, 2.0, 5.5, 1.999999] {
+        assert!(inexact > 1000, "only {inexact} inexact products");
+
+        // f64, m ≥ 2: r = m − n for n = ⌊m⌋ is exact and has at most 51
+        // significant bits, so 1.5·r is exact too; 1.5·n is a multiple of ½,
+        // so sin and cos of 1.5πm are those of 1.5πr turned by (1.5·n mod 2)·π.
+        // m ≈ k/3 puts 1.5·m next to multiples of ½, m ≈ k/7 in between.
+        let mut inexact = 0;
+        for m in (6..3000)
+            .map(|k| k as f64 / 3.0)
+            .chain((14..3000).map(|k| k as f64 / 7.0))
+        {
+            let n = m.floor();
+            let t = 1.5 * (m - n);
+            // 1.5·m − 1.5·n is exact, as both are multiples of ulp(1.5·m)
+            if 1.5 * m - 1.5 * n != t {
+                inexact += 1;
+            }
+            let (s, c) = (sinpi(t), cospi(t));
+            let expected = match n as u64 % 4 {
+                0 => (s, c),
+                1 => (-c, s),
+                2 => (-s, -c),
+                _ => (c, -s),
+            };
             let (gs, gc) = sincospi_three_halves(m);
-            assert!((gs - sinpi(1.5 * m)).abs() <= 2.0 * f64::EPSILON, "m={m}");
-            assert!((gc - cospi(1.5 * m)).abs() <= 2.0 * f64::EPSILON, "m={m}");
+            for (got, want) in [(gs, expected.0), (gc, expected.1)] {
+                assert!(
+                    (got - want).abs() <= 4.0 * f64::EPSILON * want.abs(),
+                    "m={m}: {got:e}, expected {want:e}"
+                );
+            }
+        }
+        assert!(inexact > 1000, "only {inexact} inexact products");
+        // Exact products: the plain values
+        for m in [0.0f64, 0.25, 0.5, 1.0, 1.75] {
+            assert_eq!(
+                sincospi_three_halves(m),
+                (sinpi(1.5 * m), cospi(1.5 * m)),
+                "m={m}"
+            );
         }
     }
 }

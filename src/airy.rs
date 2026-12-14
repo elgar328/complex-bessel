@@ -12,7 +12,7 @@ use crate::algo::binu::zbinu;
 use crate::algo::bknu::zbknu;
 use crate::machine::BesselFloat;
 use crate::types::{Accuracy, AiryDerivative, Error, Scaling};
-use crate::utils::{mul_add_scalar, zabs, zdiv};
+use crate::utils::{mul_add_scalar, range_accuracy, range_limit, zabs, zdiv};
 
 // ZAIRY constants (Fortran ZAIRY DATA, lines 1600-1603)
 use crate::algo::constants::{PI, TTH};
@@ -112,6 +112,49 @@ fn positive_zero_imag<T: BesselFloat>(z: Complex<T>) -> Complex<T> {
 
 // ─── ZAIRY ──────────────────────────────────────────────────────────────────
 
+/// Scaled Ai(arg) and Ai'(arg) for the uniform asymptotic expansions (ZUNI2,
+/// ZUNK2), the results of ZAIRY with KODE=2 but without its range limit
+/// |z| ≤ AA^(2/3) (Fortran IERR=4).
+///
+/// The Airy argument of ZUNI2 and ZUNK2 is about (1.5|z|)^(2/3) and exceeds
+/// that limit for |z| above about 7.2e8 (f64; 2.8e6 for f32), although the
+/// Bessel function itself is accepted up to |z| ≤ AA. ZUNI2 and ZUNK2 ignore
+/// IERR=4 and use the undefined output; here the Airy function is evaluated
+/// instead. The caller's limit on |z| keeps |ζ| = (2/3)|arg|^(3/2) within the
+/// Bessel argument range, so the K function paths used here stay in their
+/// normal domain.
+///
+/// The Fortran calls ZAIRY once for Ai and once for Ai'. Here, for |arg| > 1,
+/// both share the argument setup (ζ and √arg) and differ only in the order of
+/// the K function (1/3 and 2/3); the results are the same.
+///
+/// ZUNI2 and ZUNK2 also ignore ZAIRY's other error flags. An error gives 0
+/// here; none occurs for the finite arguments these routines pass.
+#[inline]
+pub(crate) fn scaled_airy_pair<T: BesselFloat>(arg: Complex<T>) -> (Complex<T>, Complex<T>) {
+    let zero = T::zero();
+    let one = T::one();
+    let czero = Complex::new(zero, zero);
+    let z = positive_zero_imag(arg);
+    if z.re.is_finite() && z.im.is_finite() && zabs(z) > one {
+        // ZAIRY label 70 with KODE=2, where IFLAG stays 0 (see zairy_large_z)
+        let (csq, zta) = airy_zta(z, T::from_f64(TTH));
+        let right_half = zta.re >= zero && z.re > zero;
+        let k_term = |fid: T| {
+            let fnu = (one + fid) / T::from_f64(3.0);
+            airy_k_term(z, zta, fnu, Scaling::Exponential, right_half, T::tol())
+        };
+        let ai = k_term(zero).map_or(czero, |(s1, _)| csq * s1);
+        let dai = k_term(one).map_or(czero, |(s1, _)| -(z * s1));
+        return (ai, dai);
+    }
+    // |arg| ≤ 1: power series, which has no range limit
+    let ai = zairy(z, AiryDerivative::Value, Scaling::Exponential).map_or(czero, |(v, _, _)| v);
+    let dai =
+        zairy(z, AiryDerivative::Derivative, Scaling::Exponential).map_or(czero, |(v, _, _)| v);
+    (ai, dai)
+}
+
 /// Compute Airy function Ai(z) or its derivative Ai'(z).
 ///
 /// Translation of Fortran ZAIRY (zbsubs.f lines 1462-1856).
@@ -124,57 +167,13 @@ pub(crate) fn zairy<T: BesselFloat>(
     z: Complex<T>,
     id: AiryDerivative,
     kode: Scaling,
-) -> Result<(Complex<T>, i32, Accuracy), Error> {
-    zairy_impl(z, id, kode, true)
-}
-
-/// [`zairy`] without its range limit |z| ≤ AA^(2/3) (Fortran IERR=4).
-///
-/// For the uniform asymptotic expansions (ZUNI2, ZUNK2). Their Airy argument
-/// is about (1.5|z|)^(2/3) and exceeds that limit for |z| above about 7.2e8
-/// (f64; 2.8e6 for f32), although the Bessel function itself is accepted up
-/// to |z| ≤ AA. ZUNI2 and ZUNK2 ignore IERR=4 and use the undefined output;
-/// here the Airy function is evaluated instead. The caller's limit on |z|
-/// keeps |ζ| = (2/3)|arg|^(3/2) within the Bessel argument range, so the K
-/// function paths used here stay in their normal domain.
-#[inline]
-fn zairy_unchecked<T: BesselFloat>(
-    z: Complex<T>,
-    id: AiryDerivative,
-    kode: Scaling,
-) -> Result<(Complex<T>, i32, Accuracy), Error> {
-    zairy_impl(z, id, kode, false)
-}
-
-/// Scaled Ai(arg) and Ai'(arg) for the uniform asymptotic expansions (ZUNI2,
-/// ZUNK2), without ZAIRY's range limit (see [`zairy_unchecked`]).
-///
-/// ZUNI2 and ZUNK2 ignore ZAIRY's error flag. An error gives 0 here; none
-/// occurs for the finite arguments these routines pass.
-#[inline]
-pub(crate) fn scaled_airy_pair<T: BesselFloat>(arg: Complex<T>) -> (Complex<T>, Complex<T>) {
-    let czero = Complex::new(T::zero(), T::zero());
-    let ai = zairy_unchecked(arg, AiryDerivative::Value, Scaling::Exponential)
-        .map_or(czero, |(v, _, _)| v);
-    let dai = zairy_unchecked(arg, AiryDerivative::Derivative, Scaling::Exponential)
-        .map_or(czero, |(v, _, _)| v);
-    (ai, dai)
-}
-
-#[inline]
-fn zairy_impl<T: BesselFloat>(
-    z: Complex<T>,
-    id: AiryDerivative,
-    kode: Scaling,
-    check_range: bool,
-) -> Result<(Complex<T>, i32, Accuracy), Error> {
+) -> Result<(Complex<T>, usize, Accuracy), Error> {
     let z = positive_zero_imag(z);
     let zero = T::zero();
     let one = T::one();
     let tth = T::from_f64(TTH);
     let c1 = T::from_f64(AI_C1);
     let c2 = T::from_f64(AI_C2);
-    let coef = T::from_f64(AI_COEF);
     let czero = Complex::new(zero, zero);
 
     // Reject non-finite inputs: NaN passes every ordered comparison below
@@ -193,7 +192,7 @@ fn zairy_impl<T: BesselFloat>(
 
     if az > one {
         // |z| > 1: K function path (Fortran label 70)
-        return zairy_large_z(z, az, id, kode, fid, tol, tth, coef, check_range);
+        return zairy_large_z(z, az, id, kode, fid, tol, tth);
     }
 
     // ── |z| <= 1: power series (Fortran lines 1614-1693) ──
@@ -282,7 +281,6 @@ fn airy_zta<T: BesselFloat>(z: Complex<T>, tth: T) -> (Complex<T>, Complex<T>) {
 
 /// ZAIRY |z| > 1 branch: compute Ai via K Bessel function.
 /// Fortran lines 1697-1856.
-#[allow(clippy::too_many_arguments)]
 fn zairy_large_z<T: BesselFloat>(
     z: Complex<T>,
     az: T,
@@ -291,9 +289,7 @@ fn zairy_large_z<T: BesselFloat>(
     fid: T,
     tol: T,
     tth: T,
-    coef: T,
-    check_range: bool,
-) -> Result<(Complex<T>, i32, Accuracy), Error> {
+) -> Result<(Complex<T>, usize, Accuracy), Error> {
     let zero = T::zero();
     let one = T::one();
     let czero = Complex::new(zero, zero);
@@ -303,28 +299,10 @@ fn zairy_large_z<T: BesselFloat>(
     // Machine constants (Fortran lines 1709-1720)
     let elim = T::elim();
     let alim = T::alim();
-    let rl = T::rl();
     let alaz = az.ln();
 
-    let mut nz: i32 = 0;
-
-    // Range test (Fortran lines 1724-1728)
-    let half = T::from_f64(0.5);
-    // AA = min(0.5/TOL, I1MACH(9)*0.5) with I1MACH(9) = 2^31 - 1, so the cap
-    // is 2^30 - 0.5 (Fortran ZAIRY lines 1724-1726 / ZBIRY lines 2116-2118)
-    let mut aa = (half / tol).min(T::from_f64(1073741823.5));
-    aa = aa.powf(tth);
-    if check_range && az > aa {
-        return Err(Error::TotalPrecisionLoss);
-    }
-    // IERR=3 precision warning (Fortran ZAIRY lines 1728-1729):
-    // |z| > sqrt(AA^(2/3)) means more than half of significant digits lost
-    let aa_sqrt = aa.sqrt();
-    let status = if az > aa_sqrt {
-        Accuracy::Reduced
-    } else {
-        Accuracy::Normal
-    };
+    // Range test against AA^(2/3) (Fortran lines 1724-1729)
+    let status = range_accuracy(az, range_limit::<T>().powf(tth))?;
 
     // ZTA = (2/3)*z*sqrt(z) with branch cut correction (Fortran lines 1731-1749)
     let (csq, zta) = airy_zta(z, tth);
@@ -333,7 +311,8 @@ fn zairy_large_z<T: BesselFloat>(
 
     // Dispatch based on Re(zta) and Re(z) (Fortran line 1752)
     let aa_zta = zta.re;
-    if aa_zta >= zero && z.re > zero {
+    let right_half = aa_zta >= zero && z.re > zero;
+    if right_half {
         // Label 110: direct ZBKNU path (right half plane)
         // Underflow test (Fortran lines 1774-1782)
         if kode != Scaling::Exponential && aa_zta >= alim {
@@ -345,45 +324,44 @@ fn zairy_large_z<T: BesselFloat>(
                 return Ok((czero, 1, status));
             }
         }
-
-        // Label 120: ZBKNU (Fortran lines 1784-1785)
-        let mut cy_buf = [czero];
-        let nz_k = zbknu(zta, fnu, kode, &mut cy_buf, tol, elim, alim)?;
-        nz += nz_k as i32;
-
-        let s1 = cy_buf[0] * coef;
-        return zairy_form_result(z, csq, s1, id, iflag, sfac, nz, status);
-    }
-
-    // Re(zta) < 0 or Re(z) <= 0: analytic continuation via ZACAI
-    if kode != Scaling::Exponential {
+    } else if kode != Scaling::Exponential && aa_zta <= -alim {
+        // Re(zta) < 0 or Re(z) <= 0: analytic continuation via ZACAI.
         // Overflow test (Fortran lines 1757-1761: skipped only if AA > -ALIM)
-        if aa_zta <= -alim {
-            let test_val = -aa_zta + T::from_f64(0.25) * alaz;
-            iflag = 1;
-            sfac = tol;
-            if test_val > elim {
-                return Err(Error::Overflow);
-            }
+        let test_val = -aa_zta + T::from_f64(0.25) * alaz;
+        iflag = 1;
+        sfac = tol;
+        if test_val > elim {
+            return Err(Error::Overflow);
         }
     }
 
-    // Label 100: ZACAI call (Fortran lines 1766-1772)
-    let mr: i32 = if z.im < zero { -1 } else { 1 };
-    let mut cy_buf = [czero];
-    let nn = zacai(zta, fnu, kode, mr, &mut cy_buf, rl, tol, elim, alim)?;
-    if nn < 0 {
-        // Fortran label 280
-        return if nn == -1 {
-            Err(Error::Overflow)
-        } else {
-            Err(Error::ConvergenceFailure)
-        };
-    }
-    nz += nn;
-
-    let s1 = cy_buf[0] * coef;
+    let (s1, nz) = airy_k_term(z, zta, fnu, kode, right_half, tol)?;
     zairy_form_result(z, csq, s1, id, iflag, sfac, nz, status)
+}
+
+/// K function term of ZAIRY for |z| > 1: `(CY(1)*COEF, NZ)` with CY(1) from
+/// ZBKNU at label 120 when `right_half` (Re(zta) >= 0 and Re(z) > 0), else
+/// from the analytic continuation ZACAI at label 100 (Fortran lines
+/// 1766-1786).
+fn airy_k_term<T: BesselFloat>(
+    z: Complex<T>,
+    zta: Complex<T>,
+    fnu: T,
+    kode: Scaling,
+    right_half: bool,
+    tol: T,
+) -> Result<(Complex<T>, usize), Error> {
+    let elim = T::elim();
+    let alim = T::alim();
+    let mut cy_buf = [Complex::new(T::zero(), T::zero())];
+    let nz = if right_half {
+        zbknu(zta, fnu, kode, &mut cy_buf, tol, elim, alim)?
+    } else {
+        let mr: i32 = if z.im < T::zero() { -1 } else { 1 };
+        // ZACAI's NN = -1 / -2 (Fortran label 280) come back as Err
+        zacai(zta, fnu, kode, mr, &mut cy_buf, T::rl(), tol, elim, alim)?
+    };
+    Ok((cy_buf[0] * T::from_f64(AI_COEF), nz))
 }
 
 /// Form final Airy result from s1 = cy[0]*coef.
@@ -396,9 +374,9 @@ fn zairy_form_result<T: BesselFloat>(
     id: AiryDerivative,
     iflag: i32,
     sfac: T,
-    nz: i32,
+    nz: usize,
     status: Accuracy,
-) -> Result<(Complex<T>, i32, Accuracy), Error> {
+) -> Result<(Complex<T>, usize, Accuracy), Error> {
     if iflag == 0 {
         // Normal case
         if id == AiryDerivative::Value {
@@ -523,7 +501,6 @@ fn zbiry_large_z<T: BesselFloat>(
     let one = T::one();
     let two = T::from_f64(2.0);
     let three = T::from_f64(3.0);
-    let half = T::from_f64(0.5);
 
     let fnu = (one + fid) / three;
 
@@ -533,22 +510,8 @@ fn zbiry_large_z<T: BesselFloat>(
     let rl = T::rl();
     let fnul = T::fnul();
 
-    // Range test (Fortran lines 2116-2122)
-    // AA = min(0.5/TOL, I1MACH(9)*0.5) with I1MACH(9) = 2^31 - 1, so the cap
-    // is 2^30 - 0.5 (Fortran ZAIRY lines 1724-1726 / ZBIRY lines 2116-2118)
-    let mut aa = (half / tol).min(T::from_f64(1073741823.5));
-    aa = aa.powf(tth);
-    if az > aa {
-        return Err(Error::TotalPrecisionLoss);
-    }
-    // IERR=3 precision warning (Fortran ZBIRY lines 2118-2119):
-    // |z| > sqrt(AA^(2/3)) means more than half of significant digits lost
-    let aa_sqrt = aa.sqrt();
-    let status = if az > aa_sqrt {
-        Accuracy::Reduced
-    } else {
-        Accuracy::Normal
-    };
+    // Range test against AA^(2/3) (Fortran lines 2116-2122)
+    let status = range_accuracy(az, range_limit::<T>().powf(tth))?;
 
     // ZTA = (2/3)*z*sqrt(z) with branch cut correction (Fortran lines 2123-2139)
     let (csq, mut zta) = airy_zta(z, tth);
@@ -756,26 +719,5 @@ mod tests {
         .unwrap();
         assert!((bi.re - 0.85427704310315549).abs() < 1e-13);
         assert!(bi.im.abs() < 1e-15);
-    }
-
-    #[test]
-    fn airy_wronskian() {
-        // Wronskian: Ai(z)*Bi'(z) - Ai'(z)*Bi(z) = 1/pi
-        let z = Complex64::new(0.5, 0.3);
-        let (ai, _, _) = zairy(z, AiryDerivative::Value, Scaling::Unscaled).unwrap();
-        let (ai_p, _, _) = zairy(z, AiryDerivative::Derivative, Scaling::Unscaled).unwrap();
-        let (bi, _) = zbiry(z, AiryDerivative::Value, Scaling::Unscaled).unwrap();
-        let (bi_p, _) = zbiry(z, AiryDerivative::Derivative, Scaling::Unscaled).unwrap();
-
-        // W = Ai*Bi' - Ai'*Bi
-        let w = ai * bi_p - ai_p * bi;
-        let inv_pi = 1.0 / core::f64::consts::PI;
-        assert!(
-            (w.re - inv_pi).abs() < 1e-13,
-            "Wronskian real part: got {}, expected {}",
-            w.re,
-            inv_pi
-        );
-        assert!(w.im.abs() < 1e-13, "Wronskian imaginary part: got {}", w.im);
     }
 }

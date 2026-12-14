@@ -10,7 +10,7 @@ use crate::algo::binu::zbinu;
 use crate::algo::constants::HPI;
 use crate::machine::BesselFloat;
 use crate::types::{Accuracy, Error, Scaling};
-use crate::utils::{mul_i, mul_neg_i, zabs};
+use crate::utils::{check_args, mul_i, mul_neg_i, range_accuracy, range_limit, zabs};
 
 /// Compute J_{fnu+j}(z) for j = 0, 1, ..., n-1.
 ///
@@ -28,18 +28,8 @@ pub(crate) fn zbesj<T: BesselFloat>(
 
     let n = y.len();
 
-    // Input validation (Fortran lines 783-788)
-    if n < 1 {
-        return Err(Error::InvalidInput);
-    }
-    if fnu < zero {
-        return Err(Error::InvalidInput);
-    }
-    // Reject non-finite inputs: NaN passes every ordered comparison below,
-    // then panics at to_i32() deep in the algorithm chain (e.g. zmlri).
-    if !z.re.is_finite() || !z.im.is_finite() || !fnu.is_finite() {
-        return Err(Error::InvalidInput);
-    }
+    // Input validation (Fortran IERR=1, lines 783-788)
+    check_args(z, fnu, n)?;
 
     // Machine constants (Fortran lines 800-812)
     let tol = T::tol();
@@ -51,16 +41,7 @@ pub(crate) fn zbesj<T: BesselFloat>(
     // Range check (Fortran lines 816-825)
     let az = zabs(z);
     let fn_val = fnu + T::from_f64((n - 1) as f64);
-    let aa_tol = T::from_f64(0.5) / tol;
-    let bb = T::from_f64(2147483647.0 * 0.5);
-    let aa = aa_tol.min(bb);
-
-    if az > aa || fn_val > aa {
-        return Err(Error::TotalPrecisionLoss);
-    }
-
-    let aa_sqrt = aa.sqrt();
-    let precision_warning = az > aa_sqrt || fn_val > aa_sqrt;
+    let status = range_accuracy(az.max(fn_val), range_limit())?;
 
     // CSGN = exp(fnu*HPI*i) with precision preservation (Fortran lines 830-839)
     let mut cii = one;
@@ -85,12 +66,6 @@ pub(crate) fn zbesj<T: BesselFloat>(
 
     // Call ZBINU (Fortran lines 852-853)
     let nz = zbinu(zn, fnu, scaling, y, rl, fnul, tol, elim, alim)?;
-
-    let status = if precision_warning {
-        Accuracy::Reduced
-    } else {
-        Accuracy::Normal
-    };
 
     // Apply phase factor (Fortran lines 855-878)
     let nl = n - nz;

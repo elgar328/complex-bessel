@@ -12,8 +12,7 @@
 //! # Quick start
 //!
 //! ```
-//! use complex_bessel::*;
-//! use num_complex::Complex;
+//! use complex_bessel::*; // includes Complex, re-exported from num-complex
 //!
 //! let z = Complex::new(1.0, 2.0);
 //!
@@ -33,12 +32,12 @@
 //!
 //! | Function | Description | Scaled variant returns |
 //! |----------|-------------|------------------------|
-//! | [`besselj`]`(ν, z)`<br>[`besselj_scaled`]`(ν, z)`<br>[`besselj_seq`]`(ν, z, n, scaling)`<br>[`besselj_seq_into`]`(ν, z, scaling, out)` | J<sub>ν</sub>(z), Bessel first kind | exp(−\|Im(z)\|) · J<sub>ν</sub>(z) |
-//! | [`bessely`]`(ν, z)`<br>[`bessely_scaled`]`(ν, z)`<br>[`bessely_seq`]`(ν, z, n, scaling)`<br>[`bessely_seq_into`]`(ν, z, scaling, out)` | Y<sub>ν</sub>(z), Bessel second kind | exp(−\|Im(z)\|) · Y<sub>ν</sub>(z) |
-//! | [`besseli`]`(ν, z)`<br>[`besseli_scaled`]`(ν, z)`<br>[`besseli_seq`]`(ν, z, n, scaling)`<br>[`besseli_seq_into`]`(ν, z, scaling, out)` | I<sub>ν</sub>(z), modified first kind | exp(−\|Re(z)\|) · I<sub>ν</sub>(z) |
-//! | [`besselk`]`(ν, z)`<br>[`besselk_scaled`]`(ν, z)`<br>[`besselk_seq`]`(ν, z, n, scaling)`<br>[`besselk_seq_into`]`(ν, z, scaling, out)` | K<sub>ν</sub>(z), modified second kind | exp(z) · K<sub>ν</sub>(z) |
-//! | [`hankel1`]`(ν, z)`<br>[`hankel1_scaled`]`(ν, z)`<br>[`hankel1_seq`]`(ν, z, n, scaling)`<br>[`hankel1_seq_into`]`(ν, z, scaling, out)` | H<sub>ν</sub><sup>(1)</sup>(z), Hankel first kind | exp(−iz) · H<sub>ν</sub><sup>(1)</sup>(z) |
-//! | [`hankel2`]`(ν, z)`<br>[`hankel2_scaled`]`(ν, z)`<br>[`hankel2_seq`]`(ν, z, n, scaling)`<br>[`hankel2_seq_into`]`(ν, z, scaling, out)` | H<sub>ν</sub><sup>(2)</sup>(z), Hankel second kind | exp(iz) · H<sub>ν</sub><sup>(2)</sup>(z) |
+//! | [`besselj`]`(ν, z)`<br>[`besselj_scaled`]`(ν, z)`<br>[`besselj_seq`]`(ν, z, scaling, n)`<br>[`besselj_seq_into`]`(ν, z, scaling, out)` | J<sub>ν</sub>(z), Bessel first kind | exp(−\|Im(z)\|) · J<sub>ν</sub>(z) |
+//! | [`bessely`]`(ν, z)`<br>[`bessely_scaled`]`(ν, z)`<br>[`bessely_seq`]`(ν, z, scaling, n)`<br>[`bessely_seq_into`]`(ν, z, scaling, out)` | Y<sub>ν</sub>(z), Bessel second kind | exp(−\|Im(z)\|) · Y<sub>ν</sub>(z) |
+//! | [`besseli`]`(ν, z)`<br>[`besseli_scaled`]`(ν, z)`<br>[`besseli_seq`]`(ν, z, scaling, n)`<br>[`besseli_seq_into`]`(ν, z, scaling, out)` | I<sub>ν</sub>(z), modified first kind | exp(−\|Re(z)\|) · I<sub>ν</sub>(z) |
+//! | [`besselk`]`(ν, z)`<br>[`besselk_scaled`]`(ν, z)`<br>[`besselk_seq`]`(ν, z, scaling, n)`<br>[`besselk_seq_into`]`(ν, z, scaling, out)` | K<sub>ν</sub>(z), modified second kind | exp(z) · K<sub>ν</sub>(z) |
+//! | [`hankel1`]`(ν, z)`<br>[`hankel1_scaled`]`(ν, z)`<br>[`hankel1_seq`]`(ν, z, scaling, n)`<br>[`hankel1_seq_into`]`(ν, z, scaling, out)` | H<sub>ν</sub><sup>(1)</sup>(z), Hankel first kind | exp(−iz) · H<sub>ν</sub><sup>(1)</sup>(z) |
+//! | [`hankel2`]`(ν, z)`<br>[`hankel2_scaled`]`(ν, z)`<br>[`hankel2_seq`]`(ν, z, scaling, n)`<br>[`hankel2_seq_into`]`(ν, z, scaling, out)` | H<sub>ν</sub><sup>(2)</sup>(z), Hankel second kind | exp(iz) · H<sub>ν</sub><sup>(2)</sup>(z) |
 //! | [`airy`]`(z)`<br>[`airy_scaled`]`(z)`<br>[`airy_raw`]`(z, scaling)` | Ai(z), Airy first kind | exp(ζ) · Ai(z) |
 //! | [`airyprime`]`(z)`<br>[`airyprime_scaled`]`(z)`<br>[`airyprime_raw`]`(z, scaling)` | Ai′(z), derivative of Airy first kind | exp(ζ) · Ai′(z) |
 //! | [`biry`]`(z)`<br>[`biry_scaled`]`(z)`<br>[`biry_raw`]`(z, scaling)` | Bi(z), Airy second kind | exp(−\|Re(ζ)\|) · Bi(z) |
@@ -56,8 +55,15 @@
 //! Each `_scaled` variant multiplies the result by an exponential factor that
 //! cancels the asymptotic growth (or decay), keeping values in a representable
 //! floating-point range. The exact factor is listed in the "Scaled variant
-//! returns" column above. Use scaled functions whenever |z| or |Im(z)| is
-//! large enough that the unscaled result would overflow or underflow.
+//! returns" column above. Use scaled functions whenever the unscaled result
+//! would overflow or underflow.
+//!
+//! The unscaled values leave the floating-point range once |Re(z)| (I, K) or
+//! |Im(z)| (J, Y, H) exceeds about 700 for f64 or about 80 for f32, and the
+//! Airy functions do so once |z| exceeds about 100 (f64) or 24 (f32).
+//! Growing values then give [`Error::Overflow`]; decaying ones (K, H, Ai)
+//! underflow to zero, counted in the `underflow_count` of the sequence
+//! functions.
 //!
 //! # Negative orders
 //!
@@ -102,10 +108,10 @@
 //! |f(z)|; its relative error grows roughly like ε/|cos(νπ)| (or
 //! ε/|sin(νπ)|). An example is Re J<sub>ν</sub>(−x) = cos(νπ) J<sub>ν</sub>(x).
 //!
-//! Only values exactly on an axis are recomputed. Next to an axis (e.g.
-//! Im z = 10⁻¹⁰·|z|) the same cancellation remains, less deep the farther z
-//! is from the axis, and the parts are accurate only relative to |f(z)|, as
-//! in Amos.
+//! Only values exactly on an axis are recomputed. Near an axis (e.g.
+//! Im z = 10⁻¹⁰·|z|) the same cancellation remains, becoming weaker the
+//! farther z is from the axis, and the parts are accurate only relative to
+//! |f(z)|, as in Amos.
 //!
 //! For f32, J<sub>ν</sub>(x) on the real axis with ν ≳ 10 and 35 ≲ x ≲ 45 errs
 //! by up to about 7e-3·|H<sub>ν</sub>(x)|, as in Amos's single-precision CBESJ.
@@ -128,18 +134,20 @@
 //!
 //! | Status | Meaning |
 //! |--------|---------|
-//! | [`Normal`](Accuracy::Normal) | Full machine precision |
+//! | [`Normal`](Accuracy::Normal) | No significant precision loss detected |
 //! | [`Reduced`](Accuracy::Reduced) | More than half of significant digits may be lost |
 //!
-//! [`Reduced`](Accuracy::Reduced) is extremely rare in practice. SciPy's Bessel wrappers also silently
-//! discard the equivalent Amos IERR=3 flag by default.
+//! [`Reduced`](Accuracy::Reduced) depends only on the arguments: for the Bessel
+//! functions, it is returned when the larger of |z| and the largest |order| in
+//! the sequence exceeds about 32768 (f64) or 2048 (f32); for the Airy
+//! functions, when |z| exceeds about 1024 (f64) or 161 (f32). SciPy's Bessel
+//! wrappers also silently discard the equivalent Amos IERR=3 flag by default.
 //!
 //! To check the accuracy status, use a `_seq`/`_seq_into` function (Bessel) or a
 //! `_raw` function (Airy):
 //!
 //! ```
 //! use complex_bessel::*;
-//! use num_complex::Complex;
 //!
 //! let z = Complex::new(1.0, 2.0);
 //! let mut out = [Complex::new(0.0, 0.0); 1];
@@ -156,9 +164,9 @@
 //!
 //! | Variant | Cause |
 //! |---------|-------|
-//! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 for K, H, Y (except at negative half-integer orders) and for J, I of negative non-integer order; n < 1 (empty `out`) |
-//! | [`Overflow`](Error::Overflow) | \|z\| or \|ν\| too large (or \|z\| too small) for a finite result |
-//! | [`TotalPrecisionLoss`](Error::TotalPrecisionLoss) | \|z\| or \|ν\| too large for meaningful computation |
+//! | [`InvalidInput`](Error::InvalidInput) | non-finite z or ν; z = 0 where a requested value is infinite; n = 0 or empty `out` in sequence functions |
+//! | [`Overflow`](Error::Overflow) | \|z\| or the largest \|order\| too large for a finite result, or \|z\| too small |
+//! | [`TotalPrecisionLoss`](Error::TotalPrecisionLoss) | \|z\| or the largest \|order\| too large for meaningful computation |
 //! | [`ConvergenceFailure`](Error::ConvergenceFailure) | internal algorithm did not converge |
 //!
 //! # Using without `std`
@@ -166,7 +174,7 @@
 //! Turn off the default `std` feature:
 //!
 //! ```toml
-//! complex-bessel = { version = "0.5", default-features = false }
+//! complex-bessel = { version = "0.6", default-features = false }
 //! ```
 //!
 //! All functions except the six `_seq` variants (which return a `Vec`) remain
@@ -191,8 +199,8 @@ pub(crate) mod besi;
 pub(crate) mod besj;
 pub(crate) mod besk;
 pub(crate) mod besy;
-pub mod machine;
-pub mod types;
+pub(crate) mod machine;
+pub(crate) mod types;
 pub(crate) mod utils;
 
 pub use machine::BesselFloat;
@@ -200,21 +208,21 @@ pub use machine::BesselFloat;
 pub use types::BesselResult;
 pub use types::{Accuracy, AiryResult, Error, Scaling, SeqInfo};
 
-use num_complex::Complex;
+/// The complex number type of all arguments and results, re-exported from
+/// [`num_complex`] so that depending on it directly is optional.
+#[doc(no_inline)]
+pub use num_complex::Complex;
+
 use types::{AiryDerivative, HankelKind};
 use utils::{Workspace, with_workspace};
 
 // ── Helper: integer order detection ──
 
-/// Check if `nu` is a non-negative integer. Returns `Some(n)` if so.
+/// Check if `nu` is a finite integer (of either sign), including those
+/// beyond the `i64` range.
 #[inline]
-fn as_integer<T: BesselFloat>(nu: T) -> Option<i64> {
-    if nu == nu.floor() {
-        // Safe conversion: orders beyond i64 range are not practical
-        nu.to_i64()
-    } else {
-        None
-    }
+fn is_integer<T: BesselFloat>(nu: T) -> bool {
+    nu.is_finite() && nu == nu.floor()
 }
 
 // ── Element-wise reflection helpers (shared by single-value and _seq) ──
@@ -252,24 +260,58 @@ fn reflect_h_element<T: BesselFloat>(order: T, kind: HankelKind, h: Complex<T>) 
     h * rotation
 }
 
-/// Convert K scaling to I scaling for the reflection formula.
-/// I_scaled = exp(-|Re(z)|)·I, K_scaled = exp(z)·K.
-/// factor = exp(-|Re(z)|) / exp(z) = exp(-i·Im(z)) · [exp(-2·Re(z)) if Re(z)>0]
-#[inline]
-fn k_to_i_scaling_correction<T: BesselFloat>(z: Complex<T>, k_val: Complex<T>) -> Complex<T> {
-    let two = T::from_f64(2.0);
-    let (sin_a, cos_a) = (-z.im).sin_cos();
-    let mut result = k_val * Complex::new(cos_a, sin_a);
-    if z.re > T::zero() {
-        result = result * (-two * z.re).exp();
+/// K for the I reflection formula, in the scaling of I: K itself when
+/// unscaled, exp(-|Re z|)·K for `Scaling::Exponential`.
+///
+/// Amos's scaled K is exp(z)·K, so exp(-|Re z|)·K = exp(z)·K · exp(-i·Im z)
+/// · [exp(-2·Re z) if Re z > 0]. For Re z > 0 that route overflows in
+/// exp(z)·K although the wanted value is smaller than K, so unscaled K is
+/// used instead. For Re z ≤ 0 the scaled K has the size of the wanted value,
+/// but Amos's scaled K overflow test can fail where unscaled K succeeds
+/// (e.g. ν = 900.3, z = −360, as in the Fortran ZBESK), so unscaled K is the
+/// fallback there.
+fn zbesk_for_i<T: BesselFloat>(
+    z: Complex<T>,
+    fnu: T,
+    scaling: Scaling,
+    y: &mut [Complex<T>],
+) -> Result<(usize, Accuracy), Error> {
+    if scaling == Scaling::Exponential && z.re <= T::zero() {
+        match besk::zbesk(z, fnu, scaling, y) {
+            Ok(r) => {
+                let (sin_a, cos_a) = (-z.im).sin_cos();
+                let rotation = Complex::new(cos_a, sin_a);
+                for v in y.iter_mut() {
+                    *v = *v * rotation;
+                }
+                return Ok(r);
+            }
+            Err(Error::Overflow) => {}
+            Err(e) => return Err(e),
+        }
     }
-    result
+    let r = besk::zbesk(z, fnu, Scaling::Unscaled, y)?;
+    if scaling == Scaling::Exponential {
+        // Two factors exp(-|Re z|/2): exp(-|Re z|) alone is subnormal for
+        // |Re z| > ~708 (f64) / ~87 (f32), where K·exp(-|Re z|) can still be
+        // a normal number.
+        let h = (-z.re.abs() * T::from_f64(0.5)).exp();
+        for v in y.iter_mut() {
+            *v = *v * h * h;
+        }
+    }
+    Ok(r)
 }
 
-/// (-1)^n sign factor for integer order reflection.
+/// (-1)^n sign factor for integer order reflection. Integers beyond the
+/// `i64` range are even (multiples of 2^11 in f64 and 2^40 in f32).
 #[inline]
-fn integer_sign<T: BesselFloat>(n: i64) -> T {
-    if n % 2 == 0 { T::one() } else { -T::one() }
+fn integer_sign<T: BesselFloat>(n: T) -> T {
+    if n.to_i64().unwrap_or(0) % 2 == 0 {
+        T::one()
+    } else {
+        -T::one()
+    }
 }
 
 // ── Internal: compute with given scaling for negative order support ──
@@ -291,10 +333,16 @@ fn besselj_value<T: BesselFloat>(
     let abs_nu = nu.abs();
 
     // Integer shortcut: J_{-n}(z) = (-1)^n * J_n(z)
-    if let Some(n) = as_integer(abs_nu) {
+    if is_integer(abs_nu) {
         let mut y = [czero];
         besj::zbesj(z, abs_nu, scaling, &mut y)?;
-        return Ok(y[0] * integer_sign::<T>(n));
+        return Ok(y[0] * integer_sign(abs_nu));
+    }
+
+    // J_{−ν}(0) is infinite for non-integer ν. Checked before any Amos call,
+    // which would report a huge |ν| as TotalPrecisionLoss first.
+    if z == czero {
+        return Err(Error::InvalidInput);
     }
 
     // Half-integer |ν|: cos(νπ) = 0, so J_ν is not needed
@@ -330,10 +378,10 @@ fn bessely_value<T: BesselFloat>(
     let abs_nu = nu.abs();
 
     // Integer shortcut: Y_{-n}(z) = (-1)^n * Y_n(z)
-    if let Some(n) = as_integer(abs_nu) {
+    if is_integer(abs_nu) {
         let mut y = [czero];
         besy::zbesy(z, abs_nu, scaling, &mut y)?;
-        return Ok(y[0] * integer_sign::<T>(n));
+        return Ok(y[0] * integer_sign(abs_nu));
     }
 
     // Half-integer |ν|: cos(νπ) = 0, so Y_ν is not needed (it can overflow,
@@ -342,6 +390,12 @@ fn bessely_value<T: BesselFloat>(
         let mut j_buf = [czero];
         besj::zbesj(z, abs_nu, scaling, &mut j_buf)?;
         return Ok(reflect_y_element(abs_nu, j_buf[0], czero));
+    }
+
+    // Y_{−ν}(0) is infinite here. Checked before J, which would report a
+    // huge |ν| as TotalPrecisionLoss first.
+    if z == czero {
+        return Err(Error::InvalidInput);
     }
 
     // General case: need both J and Y at positive |ν|
@@ -370,24 +424,25 @@ fn besseli_internal<T: BesselFloat>(
     let abs_nu = nu.abs();
 
     // Integer shortcut: I_{-n}(z) = I_n(z)
-    if as_integer(abs_nu).is_some() {
+    if is_integer(abs_nu) {
         let mut y = [czero];
         besi::zbesi(z, abs_nu, scaling, &mut y)?;
         return Ok(y[0]);
+    }
+
+    // I_{−ν}(0) is infinite for non-integer ν. Checked before I, which would
+    // report a huge |ν| as TotalPrecisionLoss first.
+    if z == czero {
+        return Err(Error::InvalidInput);
     }
 
     // General case: need both I and K at positive |ν|
     let mut i_buf = [czero];
     let mut k_buf = [czero];
     besi::zbesi(z, abs_nu, scaling, &mut i_buf)?;
-    besk::zbesk(z, abs_nu, scaling, &mut k_buf)?;
+    zbesk_for_i(z, abs_nu, scaling, &mut k_buf)?;
 
-    let mut k_val = k_buf[0];
-    if scaling == Scaling::Exponential {
-        k_val = k_to_i_scaling_correction(z, k_val);
-    }
-
-    Ok(reflect_i_element(abs_nu, i_buf[0], k_val))
+    Ok(reflect_i_element(abs_nu, i_buf[0], k_buf[0]))
 }
 
 #[inline]
@@ -492,8 +547,7 @@ fn hankel_internal<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// use complex_bessel::besselj;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, besselj};
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 /// let j0 = besselj(0.0, z).unwrap();
@@ -503,8 +557,8 @@ fn hankel_internal<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn besselj<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -524,8 +578,7 @@ pub fn besselj<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Example
 ///
 /// ```
-/// use complex_bessel::bessely;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, bessely};
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 /// let y0 = bessely(0.0, z).unwrap();
@@ -535,8 +588,8 @@ pub fn besselj<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 (except at negative half-integer ν, where Y_ν(0) = 0).
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small (except at negative half-integer ν).
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn bessely<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -555,8 +608,7 @@ pub fn bessely<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Example
 ///
 /// ```
-/// use complex_bessel::besseli;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, besseli};
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 /// let i0 = besseli(0.0, z).unwrap();
@@ -566,8 +618,8 @@ pub fn bessely<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn besseli<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -584,8 +636,7 @@ pub fn besseli<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Example
 ///
 /// ```
-/// use complex_bessel::besselk;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, besselk};
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 /// let k0 = besselk(0.0, z).unwrap();
@@ -595,8 +646,8 @@ pub fn besseli<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn besselk<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -615,8 +666,7 @@ pub fn besselk<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Example
 ///
 /// ```
-/// use complex_bessel::hankel1;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, hankel1};
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 /// let h = hankel1(0.0, z).unwrap();
@@ -627,8 +677,8 @@ pub fn besselk<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn hankel1<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -647,8 +697,7 @@ pub fn hankel1<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Example
 ///
 /// ```
-/// use complex_bessel::hankel2;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, hankel2};
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 /// let h = hankel2(0.0, z).unwrap();
@@ -659,8 +708,8 @@ pub fn hankel1<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn hankel2<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -676,8 +725,7 @@ pub fn hankel2<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 /// # Example
 ///
 /// ```
-/// use complex_bessel::airy;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, airy};
 ///
 /// let z = Complex::new(0.0_f64, 0.0);
 /// let ai = airy(z).unwrap();
@@ -688,7 +736,7 @@ pub fn hankel2<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn airy<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -705,8 +753,7 @@ pub fn airy<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 /// # Example
 ///
 /// ```
-/// use complex_bessel::airyprime;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, airyprime};
 ///
 /// let z = Complex::new(0.0_f64, 0.0);
 /// let ai_prime = airyprime(z).unwrap();
@@ -717,7 +764,7 @@ pub fn airy<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn airyprime<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -734,8 +781,7 @@ pub fn airyprime<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 /// # Example
 ///
 /// ```
-/// use complex_bessel::biry;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, biry};
 ///
 /// let z = Complex::new(0.0_f64, 0.0);
 /// let bi = biry(z).unwrap();
@@ -746,7 +792,7 @@ pub fn airyprime<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn biry<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -763,8 +809,7 @@ pub fn biry<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 /// # Example
 ///
 /// ```
-/// use complex_bessel::biryprime;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, biryprime};
 ///
 /// let z = Complex::new(0.0_f64, 0.0);
 /// let bi_prime = biryprime(z).unwrap();
@@ -775,7 +820,7 @@ pub fn biry<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn biryprime<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -797,8 +842,7 @@ pub fn biryprime<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 /// # Example
 ///
 /// ```
-/// use complex_bessel::besselj_scaled;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, besselj_scaled};
 ///
 /// let z = Complex::new(0.0_f64, 10.0);
 /// let j_s = besselj_scaled(0.0, z).unwrap();
@@ -808,8 +852,8 @@ pub fn biryprime<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn besselj_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -828,8 +872,7 @@ pub fn besselj_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Example
 ///
 /// ```
-/// use complex_bessel::bessely_scaled;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, bessely_scaled};
 ///
 /// let z = Complex::new(0.0_f64, 10.0);
 /// let y_s = bessely_scaled(0.0, z).unwrap();
@@ -839,8 +882,8 @@ pub fn besselj_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 (except at negative half-integer ν, where Y_ν(0) = 0).
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small (except at negative half-integer ν).
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn bessely_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -859,8 +902,7 @@ pub fn bessely_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Example
 ///
 /// ```
-/// use complex_bessel::besseli_scaled;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, besseli_scaled};
 ///
 /// let z = Complex::new(10.0_f64, 0.0);
 /// let i_s = besseli_scaled(0.0, z).unwrap();
@@ -870,8 +912,8 @@ pub fn bessely_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn besseli_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -890,8 +932,7 @@ pub fn besseli_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Example
 ///
 /// ```
-/// use complex_bessel::besselk_scaled;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, besselk_scaled};
 ///
 /// let z = Complex::new(500.0_f64, 0.0);
 ///
@@ -903,8 +944,8 @@ pub fn besseli_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn besselk_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -923,8 +964,7 @@ pub fn besselk_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Example
 ///
 /// ```
-/// use complex_bessel::hankel1_scaled;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, hankel1_scaled};
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 /// let h_s = hankel1_scaled(0.0, z).unwrap();
@@ -934,8 +974,8 @@ pub fn besselk_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn hankel1_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -954,8 +994,7 @@ pub fn hankel1_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Example
 ///
 /// ```
-/// use complex_bessel::hankel2_scaled;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, hankel2_scaled};
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 /// let h_s = hankel2_scaled(0.0, z).unwrap();
@@ -965,8 +1004,8 @@ pub fn hankel1_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn hankel2_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -983,8 +1022,7 @@ pub fn hankel2_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 /// # Example
 ///
 /// ```
-/// use complex_bessel::airy_scaled;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, airy_scaled};
 ///
 /// let z = Complex::new(5.0_f64, 0.0);
 /// let ai_s = airy_scaled(z).unwrap();
@@ -995,7 +1033,7 @@ pub fn hankel2_scaled<T: BesselFloat>(nu: T, z: Complex<T>) -> Result<Complex<T>
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn airy_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -1013,8 +1051,7 @@ pub fn airy_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 /// # Example
 ///
 /// ```
-/// use complex_bessel::airyprime_scaled;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, airyprime_scaled};
 ///
 /// let z = Complex::new(5.0_f64, 0.0);
 /// let ai_s = airyprime_scaled(z).unwrap();
@@ -1025,7 +1062,7 @@ pub fn airy_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn airyprime_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -1043,8 +1080,7 @@ pub fn airyprime_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Err
 /// # Example
 ///
 /// ```
-/// use complex_bessel::biry_scaled;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, biry_scaled};
 ///
 /// let z = Complex::new(5.0_f64, 0.0);
 /// let bi_s = biry_scaled(z).unwrap();
@@ -1055,7 +1091,7 @@ pub fn airyprime_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Err
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn biry_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -1073,8 +1109,7 @@ pub fn biry_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 /// # Example
 ///
 /// ```
-/// use complex_bessel::biryprime_scaled;
-/// use num_complex::Complex;
+/// use complex_bessel::{Complex, biryprime_scaled};
 ///
 /// let z = Complex::new(5.0_f64, 0.0);
 /// let bi_s = biryprime_scaled(z).unwrap();
@@ -1085,7 +1120,7 @@ pub fn biry_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn biryprime_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Error> {
@@ -1098,7 +1133,7 @@ pub fn biryprime_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Err
 /// Airy function Ai(z) with accuracy status.
 ///
 /// Like [`airy`], but returns an [`AiryResult`] that includes an [`Accuracy`] status:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -1108,7 +1143,6 @@ pub fn biryprime_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Err
 ///
 /// ```
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(0.0_f64, 0.0);
 /// let result = airy_raw(z, Scaling::Unscaled).unwrap();
@@ -1120,7 +1154,7 @@ pub fn biryprime_scaled<T: BesselFloat>(z: Complex<T>) -> Result<Complex<T>, Err
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn airy_raw<T: BesselFloat>(z: Complex<T>, scaling: Scaling) -> Result<AiryResult<T>, Error> {
@@ -1131,7 +1165,7 @@ pub fn airy_raw<T: BesselFloat>(z: Complex<T>, scaling: Scaling) -> Result<AiryR
 /// Derivative of the Airy function Ai'(z) with accuracy status.
 ///
 /// Like [`airyprime`], but returns an [`AiryResult`] that includes an [`Accuracy`] status:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -1141,7 +1175,6 @@ pub fn airy_raw<T: BesselFloat>(z: Complex<T>, scaling: Scaling) -> Result<AiryR
 ///
 /// ```
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(0.0_f64, 0.0);
 /// let result = airyprime_raw(z, Scaling::Unscaled).unwrap();
@@ -1153,7 +1186,7 @@ pub fn airy_raw<T: BesselFloat>(z: Complex<T>, scaling: Scaling) -> Result<AiryR
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn airyprime_raw<T: BesselFloat>(
@@ -1167,7 +1200,7 @@ pub fn airyprime_raw<T: BesselFloat>(
 /// Airy function of the second kind Bi(z) with accuracy status.
 ///
 /// Like [`biry`], but returns an [`AiryResult`] that includes an [`Accuracy`] status:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -1177,7 +1210,6 @@ pub fn airyprime_raw<T: BesselFloat>(
 ///
 /// ```
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(0.0_f64, 0.0);
 /// let result = biry_raw(z, Scaling::Unscaled).unwrap();
@@ -1189,7 +1221,7 @@ pub fn airyprime_raw<T: BesselFloat>(
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn biry_raw<T: BesselFloat>(z: Complex<T>, scaling: Scaling) -> Result<AiryResult<T>, Error> {
@@ -1200,7 +1232,7 @@ pub fn biry_raw<T: BesselFloat>(z: Complex<T>, scaling: Scaling) -> Result<AiryR
 /// Derivative of the Airy function of the second kind Bi'(z) with accuracy status.
 ///
 /// Like [`biryprime`], but returns an [`AiryResult`] that includes an [`Accuracy`] status:
-/// - [`Accuracy::Normal`] — no significant precision loss
+/// - [`Accuracy::Normal`] — no significant precision loss detected
 /// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
@@ -1210,7 +1242,6 @@ pub fn biry_raw<T: BesselFloat>(z: Complex<T>, scaling: Scaling) -> Result<AiryR
 ///
 /// ```
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(0.0_f64, 0.0);
 /// let result = biryprime_raw(z, Scaling::Unscaled).unwrap();
@@ -1222,7 +1253,7 @@ pub fn biry_raw<T: BesselFloat>(z: Complex<T>, scaling: Scaling) -> Result<AiryR
 ///
 /// - [`Error::InvalidInput`] if z is not finite (NaN or infinite).
 /// - [`Error::Overflow`] if |z| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64).
+/// - [`Error::TotalPrecisionLoss`] if |z| is too large for any significant digits (roughly > 10⁶ for f64, > 2.6·10⁴ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 #[inline]
 pub fn biryprime_raw<T: BesselFloat>(
@@ -1277,8 +1308,9 @@ type SeqFn<'a, T> = dyn FnMut(T, &mut [Complex<T>]) -> Result<(usize, Accuracy),
 // Orders ν, ν+1, …, ν+n−1 with ν < 0 are computed at |order| and reflected.
 // Everything happens in `out`; only the secondary function of the non-integer
 // reflection formulas (none for half-integer J and Y, where cos(νπ) = 0) and
-// Y's K values need a workspace: the full length on
-// the heap for `_seq`, or a fixed stack buffer filled in chunks for `_seq_into`.
+// Y's K values need a workspace: on the heap for `_seq`, long enough for one
+// Amos call per function, or a fixed stack buffer filled in chunks for
+// `_seq_into`.
 
 /// Set `out[j]` = f(|ν+j|) when the |orders| form a single lattice: all
 /// orders negative (nc == n), or ν an integer whose orders cross zero.
@@ -1286,7 +1318,6 @@ type SeqFn<'a, T> = dyn FnMut(T, &mut [Complex<T>]) -> Result<(usize, Accuracy),
 /// For a crossing, the orders 0..=max(|ν|, ν+n−1) always fit in `out`
 /// (n = nc + number of orders ≥ 0), so one call computes them in place and
 /// they are mirrored into position.
-#[allow(clippy::needless_range_loop)]
 fn fill_abs_orders<T: BesselFloat>(
     out: &mut [Complex<T>],
     nu: T,
@@ -1399,8 +1430,7 @@ fn apply_integer_sign<T: BesselFloat>(out: &mut [Complex<T>], nu: T) {
     for (j, v) in out.iter_mut().enumerate() {
         let order = nu + T::from_f64(j as f64);
         if order < T::zero() {
-            let int_order = order.abs().to_i64().unwrap_or(0);
-            *v = *v * integer_sign::<T>(int_order);
+            *v = *v * integer_sign(order.abs());
         }
     }
 }
@@ -1421,19 +1451,16 @@ fn besselk_seq_neg<T: BesselFloat>(
     z: Complex<T>,
     scaling: Scaling,
     out: &mut [Complex<T>],
-) -> Result<SeqInfo, Error> {
+) -> Result<Accuracy, Error> {
     check_nonempty(out)?;
     let nc = neg_count(nu, out.len());
     let f = &mut |start, buf: &mut [Complex<T>]| besk::zbesk(z, start, scaling, buf);
-    let status = if nc == out.len() || as_integer(nu.abs()).is_some() {
+    let status = if nc == out.len() || is_integer(nu.abs()) {
         fill_abs_orders(out, nu, nc, f)?
     } else {
         fill_non_int_crossing(out, nu, nc, f)?
     };
-    Ok(SeqInfo {
-        underflow_count: recount_underflow(out),
-        status,
-    })
+    Ok(status)
 }
 
 /// H with ν < 0: H^(1)_{−ν} = exp(νπi)·H^(1)_ν, H^(2)_{−ν} = exp(−νπi)·H^(2)_ν.
@@ -1443,12 +1470,12 @@ fn hankel_seq_neg<T: BesselFloat>(
     z: Complex<T>,
     scaling: Scaling,
     out: &mut [Complex<T>],
-) -> Result<SeqInfo, Error> {
+) -> Result<Accuracy, Error> {
     check_nonempty(out)?;
     let abs_nu = nu.abs();
     let nc = neg_count(nu, out.len());
     let f = &mut |start, buf: &mut [Complex<T>]| besh::zbesh(z, start, kind, scaling, buf);
-    let status = if nc == out.len() || as_integer(abs_nu).is_some() {
+    let status = if nc == out.len() || is_integer(abs_nu) {
         fill_abs_orders(out, nu, nc, f)?
     } else {
         fill_non_int_crossing(out, nu, nc, f)?
@@ -1458,10 +1485,7 @@ fn hankel_seq_neg<T: BesselFloat>(
         let order = abs_nu - T::from_f64(j as f64);
         *v = reflect_h_element(order, kind, *v);
     }
-    Ok(SeqInfo {
-        underflow_count: recount_underflow(out),
-        status,
-    })
+    Ok(status)
 }
 
 /// J with ν < 0: J_{−ν} = cos(νπ)·J_ν − sin(νπ)·Y_ν, J_{−n} = (−1)^n·J_n.
@@ -1471,19 +1495,25 @@ fn besselj_seq_neg<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
-) -> Result<SeqInfo, Error> {
+) -> Result<Accuracy, Error> {
     check_nonempty(out)?;
     let n = out.len();
     let nc = neg_count(nu, n);
-    let status = if as_integer(nu.abs()).is_some() {
+    let is_int = is_integer(nu.abs());
+    // J_{−ν}(0) is infinite for non-integer ν; see `besselj_value`
+    if !is_int && z == Complex::new(T::zero(), T::zero()) {
+        return Err(Error::InvalidInput);
+    }
+    let status = if is_int {
         let f = &mut |start, buf: &mut [Complex<T>]| besj::zbesj(z, start, scaling, buf);
         let status = fill_abs_orders(out, nu, nc, f)?;
         apply_integer_sign(out, nu);
         status
     } else if utils::cospi(nu.abs()) == T::zero() {
         // Half-integer |ν|: cos(νπ) = 0, so the negative orders need only Y
-        // (into `out`, its K values into the workspace)
-        with_workspace(ws, n, |ws| {
+        // (into `out`, its K values for the nc negative orders into the
+        // workspace)
+        with_workspace(ws, nc, |ws| {
             let abs_nu = nu.abs();
             let czero = Complex::new(T::zero(), T::zero());
             let (neg, pos) = out.split_at_mut(nc);
@@ -1501,8 +1531,8 @@ fn besselj_seq_neg<T: BesselFloat>(
         })?
     } else {
         // J into `out`, Y into one half of the workspace and Y's K values
-        // into the other (J first, as before)
-        with_workspace(ws, 2 * n, |ws| {
+        // into the other, nc each (J first, as before)
+        with_workspace(ws, 2 * nc, |ws| {
             let (neg, pos) = out.split_at_mut(nc);
             let (y_buf, k_buf) = ws.split_at_mut(ws.len() / 2);
             let status1 = reflect_lattice(
@@ -1523,10 +1553,7 @@ fn besselj_seq_neg<T: BesselFloat>(
             Ok(worse_status(status1, status2))
         })?
     };
-    Ok(SeqInfo {
-        underflow_count: recount_underflow(out),
-        status,
-    })
+    Ok(status)
 }
 
 /// Y with ν < 0: Y_{−ν} = sin(νπ)·J_ν + cos(νπ)·Y_ν, Y_{−n} = (−1)^n·Y_n.
@@ -1536,15 +1563,28 @@ fn bessely_seq_neg<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
-) -> Result<SeqInfo, Error> {
+) -> Result<Accuracy, Error> {
     check_nonempty(out)?;
     let n = out.len();
     let nc = neg_count(nu, n);
-    let is_int = as_integer(nu.abs()).is_some();
+    let is_int = is_integer(nu.abs());
     // Half-integer |ν|: cos(νπ) = 0, so the negative orders need only J
     let half_int = !is_int && utils::cospi(nu.abs()) == T::zero();
-    // Heap: Y's K values only, or also the Y values of the reflection formula
-    let ws_len = if is_int || half_int { n } else { 2 * n };
+    // Y(0) is infinite unless every order is a negative half-integer. Checked
+    // before J, which would report a huge |ν| as TotalPrecisionLoss first.
+    if z == Complex::new(T::zero(), T::zero()) && !(half_int && nc == n) {
+        return Err(Error::InvalidInput);
+    }
+    // Heap: Y's K values for the call that covers all |orders| (integer ν),
+    // or for the n − nc positive orders, and for non-integer ν also Y and its
+    // K values for the nc negative orders (two halves of at least nc each)
+    let ws_len = if is_int {
+        n
+    } else if half_int {
+        n - nc
+    } else {
+        (2 * nc).max(n - nc)
+    };
     let status = with_workspace(ws, ws_len, |ws| {
         if is_int {
             let f = &mut |start, buf: &mut [Complex<T>]| {
@@ -1588,10 +1628,7 @@ fn bessely_seq_neg<T: BesselFloat>(
         let (_, status2) = besy::zbesy_with(z, pos_start, scaling, pos, Workspace::Slice(ws))?;
         Ok(worse_status(status1, status2))
     })?;
-    Ok(SeqInfo {
-        underflow_count: recount_underflow(out),
-        status,
-    })
+    Ok(status)
 }
 
 /// I with ν < 0: I_{−ν} = I_ν + (2/π)·sin(νπ)·K_ν, I_{−n} = I_n.
@@ -1601,35 +1638,33 @@ fn besseli_seq_neg<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
-) -> Result<SeqInfo, Error> {
+) -> Result<Accuracy, Error> {
     check_nonempty(out)?;
     let n = out.len();
     let nc = neg_count(nu, n);
+    let is_int = is_integer(nu.abs());
+    // I_{−ν}(0) is infinite for non-integer ν; see `besseli_internal`
+    if !is_int && z == Complex::new(T::zero(), T::zero()) {
+        return Err(Error::InvalidInput);
+    }
     let i_fn = &mut |start, buf: &mut [Complex<T>]| besi::zbesi(z, start, scaling, buf);
-    let status = if as_integer(nu.abs()).is_some() {
+    let status = if is_int {
         fill_abs_orders(out, nu, nc, i_fn)?
     } else {
         // K into `out` in one call, I into the workspace: Amos's K overflow
         // test uses the last order and length of the call, so splitting K
         // could fail where the whole call succeeds, while I's tests only get
         // more lenient in later chunks. The first I chunk goes first to keep
-        // the I-then-K order.
-        with_workspace(ws, n, |ws| {
+        // the I-then-K order. I covers the nc negative orders.
+        with_workspace(ws, nc, |ws| {
             let (neg, pos) = out.split_at_mut(nc);
             let status1 = reflect_lattice(
                 neg,
                 nu.abs(),
                 true,
-                &mut |start, buf| besk::zbesk(z, start, scaling, buf),
+                &mut |start, buf| zbesk_for_i(z, start, scaling, buf),
                 i_fn,
-                &|order, k, i| {
-                    let k = if scaling == Scaling::Exponential {
-                        k_to_i_scaling_correction(z, k)
-                    } else {
-                        k
-                    };
-                    reflect_i_element(order, i, k)
-                },
+                &|order, k, i| reflect_i_element(order, i, k),
                 ws,
             )?;
             if pos.is_empty() {
@@ -1639,13 +1674,25 @@ fn besseli_seq_neg<T: BesselFloat>(
             Ok(worse_status(status1, status2))
         })?
     };
-    Ok(SeqInfo {
-        underflow_count: recount_underflow(out),
-        status,
-    })
+    Ok(status)
 }
 
 // ── Shared by `_seq_into` (stack workspace) and `_seq` (heap workspace) ──
+
+/// [`SeqInfo`] of a finished sequence. `amos_nz` is Amos's underflow count
+/// where one Amos call computed the whole sequence (ν ≥ 0). Reflected
+/// sequences (ν < 0, `None`) count every zero of the returned values, after
+/// all post-processing.
+fn finish_seq<T: BesselFloat>(
+    amos_nz: Option<usize>,
+    status: Accuracy,
+    out: &[Complex<T>],
+) -> SeqInfo {
+    SeqInfo {
+        underflow_count: amos_nz.unwrap_or_else(|| recount_underflow(out)),
+        status,
+    }
+}
 
 fn besselj_seq_impl<T: BesselFloat>(
     nu: T,
@@ -1654,19 +1701,16 @@ fn besselj_seq_impl<T: BesselFloat>(
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
 ) -> Result<SeqInfo, Error> {
-    let info = if nu < T::zero() {
-        besselj_seq_neg(nu, z, scaling, out, ws)?
+    let (amos_nz, status) = if nu < T::zero() {
+        (None, besselj_seq_neg(nu, z, scaling, out, ws)?)
     } else {
-        let (underflow_count, status) = besj::zbesj(z, nu, scaling, out)?;
-        SeqInfo {
-            underflow_count,
-            status,
-        }
+        let (nz, status) = besj::zbesj(z, nu, scaling, out)?;
+        (Some(nz), status)
     };
     for v in out.iter_mut() {
         *v = axis::real_on_positive_axis(z, *v);
     }
-    Ok(info)
+    Ok(finish_seq(amos_nz, status, out))
 }
 
 fn bessely_seq_impl<T: BesselFloat>(
@@ -1676,20 +1720,17 @@ fn bessely_seq_impl<T: BesselFloat>(
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
 ) -> Result<SeqInfo, Error> {
-    let info = if nu < T::zero() {
-        bessely_seq_neg(nu, z, scaling, out, ws)?
+    let (amos_nz, status) = if nu < T::zero() {
+        (None, bessely_seq_neg(nu, z, scaling, out, ws)?)
     } else {
-        let (underflow_count, status) = besy::zbesy_with(z, nu, scaling, out, ws)?;
-        SeqInfo {
-            underflow_count,
-            status,
-        }
+        let (nz, status) = besy::zbesy_with(z, nu, scaling, out, ws)?;
+        (Some(nz), status)
     };
     for v in out.iter_mut() {
         *v = axis::real_on_positive_axis(z, *v);
     }
     axis::fix_seq(axis::AxisFn::Y, nu, z, scaling, out);
-    Ok(info)
+    Ok(finish_seq(amos_nz, status, out))
 }
 
 fn besseli_seq_impl<T: BesselFloat>(
@@ -1699,14 +1740,29 @@ fn besseli_seq_impl<T: BesselFloat>(
     out: &mut [Complex<T>],
     ws: Workspace<'_, T>,
 ) -> Result<SeqInfo, Error> {
-    if nu < T::zero() {
-        return besseli_seq_neg(nu, z, scaling, out, ws);
-    }
-    let (underflow_count, status) = besi::zbesi(z, nu, scaling, out)?;
-    Ok(SeqInfo {
-        underflow_count,
-        status,
-    })
+    let (amos_nz, status) = if nu < T::zero() {
+        (None, besseli_seq_neg(nu, z, scaling, out, ws)?)
+    } else {
+        let (nz, status) = besi::zbesi(z, nu, scaling, out)?;
+        (Some(nz), status)
+    };
+    Ok(finish_seq(amos_nz, status, out))
+}
+
+fn besselk_seq_impl<T: BesselFloat>(
+    nu: T,
+    z: Complex<T>,
+    scaling: Scaling,
+    out: &mut [Complex<T>],
+) -> Result<SeqInfo, Error> {
+    let (amos_nz, status) = if nu < T::zero() {
+        (None, besselk_seq_neg(nu, z, scaling, out)?)
+    } else {
+        let (nz, status) = besk::zbesk(z, nu, scaling, out)?;
+        (Some(nz), status)
+    };
+    axis::fix_seq(axis::AxisFn::K, nu, z, scaling, out);
+    Ok(finish_seq(amos_nz, status, out))
 }
 
 fn hankel_seq_impl<T: BesselFloat>(
@@ -1716,17 +1772,14 @@ fn hankel_seq_impl<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
 ) -> Result<SeqInfo, Error> {
-    let info = if nu < T::zero() {
-        hankel_seq_neg(kind, nu, z, scaling, out)?
+    let (amos_nz, status) = if nu < T::zero() {
+        (None, hankel_seq_neg(kind, nu, z, scaling, out)?)
     } else {
-        let (underflow_count, status) = besh::zbesh(z, nu, kind, scaling, out)?;
-        SeqInfo {
-            underflow_count,
-            status,
-        }
+        let (nz, status) = besh::zbesh(z, nu, kind, scaling, out)?;
+        (Some(nz), status)
     };
     axis::fix_seq(axis::AxisFn::Hankel(kind), nu, z, scaling, out);
-    Ok(info)
+    Ok(finish_seq(amos_nz, status, out))
 }
 
 /// Compute J<sub>ν+j</sub>(z) for j = 0, 1, …, n−1 into `out`, where n = `out.len()`.
@@ -1737,11 +1790,11 @@ fn hankel_seq_impl<T: BesselFloat>(
 /// returned, the contents of `out` are unspecified.
 ///
 /// For negative non-integer ν, the Y values of the reflection formula need
-/// workspace. It is a 1 KB stack buffer (f64), so long sequences are computed
-/// in chunks. That is somewhat slower than [`besselj_seq`], and the last digits
-/// can differ (within the accuracy of the single-value functions); close to
-/// the overflow limit, one of the two can even return an error where the
-/// other succeeds.
+/// workspace. This workspace is a 1 KB stack buffer (f64), so long sequences
+/// are computed in chunks. That makes them somewhat slower than with
+/// [`besselj_seq`], and the last digits can differ from [`besselj_seq`]
+/// (within the accuracy of the single-value functions). Close to the overflow
+/// limit, one of the two may return an error where the other succeeds.
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -1752,7 +1805,6 @@ fn hankel_seq_impl<T: BesselFloat>(
 ///
 /// ```
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
@@ -1766,8 +1818,8 @@ fn hankel_seq_impl<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besselj_seq_into<T: BesselFloat>(
     nu: T,
@@ -1786,11 +1838,12 @@ pub fn besselj_seq_into<T: BesselFloat>(
 /// returned, the contents of `out` are unspecified.
 ///
 /// The K values that Y is computed from (and, for negative non-integer ν, the
-/// second function of the reflection formula) need workspace. It is a 1 KB
-/// stack buffer (f64), so long sequences are computed in chunks. That is
-/// somewhat slower than [`bessely_seq`], and the last digits can differ
-/// (within the accuracy of the single-value functions); close to the overflow
-/// limit, one of the two can even return an error where the other succeeds.
+/// second function of the reflection formula) need workspace. This workspace
+/// is a 1 KB stack buffer (f64), so long sequences are computed in chunks.
+/// That makes them somewhat slower than with [`bessely_seq`], and the last
+/// digits can differ from [`bessely_seq`] (within the accuracy of the
+/// single-value functions). Close to the overflow limit, one of the two may
+/// return an error where the other succeeds.
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -1801,7 +1854,6 @@ pub fn besselj_seq_into<T: BesselFloat>(
 ///
 /// ```
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
@@ -1815,8 +1867,8 @@ pub fn besselj_seq_into<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0 (unless every order is a negative half-integer, where Y_ν(0) = 0).
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small (unless every order is a negative half-integer).
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn bessely_seq_into<T: BesselFloat>(
     nu: T,
@@ -1835,11 +1887,11 @@ pub fn bessely_seq_into<T: BesselFloat>(
 /// returned, the contents of `out` are unspecified.
 ///
 /// For negative non-integer ν, the I values of the reflection formula need
-/// workspace. It is a 1 KB stack buffer (f64), so long sequences are computed
-/// in chunks. That is somewhat slower than [`besseli_seq`], and the last digits
-/// can differ (within the accuracy of the single-value functions); close to
-/// the overflow limit, one of the two can even return an error where the
-/// other succeeds.
+/// workspace. This workspace is a 1 KB stack buffer (f64), so long sequences
+/// are computed in chunks. That makes them somewhat slower than with
+/// [`besseli_seq`], and the last digits can differ from [`besseli_seq`]
+/// (within the accuracy of the single-value functions). Close to the overflow
+/// limit, one of the two may return an error where the other succeeds.
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -1850,7 +1902,6 @@ pub fn bessely_seq_into<T: BesselFloat>(
 ///
 /// ```
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
@@ -1864,8 +1915,8 @@ pub fn bessely_seq_into<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besseli_seq_into<T: BesselFloat>(
     nu: T,
@@ -1892,7 +1943,6 @@ pub fn besseli_seq_into<T: BesselFloat>(
 ///
 /// ```
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
@@ -1906,8 +1956,8 @@ pub fn besseli_seq_into<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besselk_seq_into<T: BesselFloat>(
     nu: T,
@@ -1915,17 +1965,7 @@ pub fn besselk_seq_into<T: BesselFloat>(
     scaling: Scaling,
     out: &mut [Complex<T>],
 ) -> Result<SeqInfo, Error> {
-    let info = if nu < T::zero() {
-        besselk_seq_neg(nu, z, scaling, out)?
-    } else {
-        let (underflow_count, status) = besk::zbesk(z, nu, scaling, out)?;
-        SeqInfo {
-            underflow_count,
-            status,
-        }
-    };
-    axis::fix_seq(axis::AxisFn::K, nu, z, scaling, out);
-    Ok(info)
+    besselk_seq_impl(nu, z, scaling, out)
 }
 
 /// Compute H<sub>ν+j</sub><sup>(1)</sup>(z) for j = 0, 1, …, n−1 into `out`, where n = `out.len()`.
@@ -1944,7 +1984,6 @@ pub fn besselk_seq_into<T: BesselFloat>(
 ///
 /// ```
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
@@ -1958,8 +1997,8 @@ pub fn besselk_seq_into<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn hankel1_seq_into<T: BesselFloat>(
     nu: T,
@@ -1986,7 +2025,6 @@ pub fn hankel1_seq_into<T: BesselFloat>(
 ///
 /// ```
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
@@ -2000,8 +2038,8 @@ pub fn hankel1_seq_into<T: BesselFloat>(
 /// # Errors
 ///
 /// - [`Error::InvalidInput`] if `out` is empty, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn hankel2_seq_into<T: BesselFloat>(
     nu: T,
@@ -2014,11 +2052,19 @@ pub fn hankel2_seq_into<T: BesselFloat>(
 
 // ── Allocating sequence functions ──
 
+/// Allocate the n values and fill them with `f`. Arguments that every
+/// function rejects with `InvalidInput` are rejected first, so that a huge n
+/// with them does not allocate (or panic in `vec!`) before the error.
 #[cfg(feature = "std")]
 fn seq_helper<T: BesselFloat>(
+    nu: T,
+    z: Complex<T>,
     n: usize,
     f: impl FnOnce(&mut [Complex<T>]) -> Result<SeqInfo, Error>,
 ) -> Result<BesselResult<T>, Error> {
+    if n == 0 || !nu.is_finite() || !z.re.is_finite() || !z.im.is_finite() {
+        return Err(Error::InvalidInput);
+    }
     let zero = T::zero();
     let mut values = alloc::vec![Complex::new(zero, zero); n];
     let info = f(&mut values)?;
@@ -2034,9 +2080,11 @@ fn seq_helper<T: BesselFloat>(
 ///
 /// Allocating version of [`besselj_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Normal`] — no significant precision loss detected
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2046,32 +2094,29 @@ fn seq_helper<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // J_0(z), J_1(z), J_2(z) in one call
-/// let result = besselj_seq(0.0, z, 3, Scaling::Unscaled).unwrap();
+/// let result = besselj_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 0.7652).abs() < 1e-3); // J_0(1) ≈ 0.7652
-/// # }
 /// ```
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besselj_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| {
+    seq_helper(nu, z, n, |out| {
         besselj_seq_impl(nu, z, scaling, out, Workspace::Heap)
     })
 }
@@ -2081,9 +2126,11 @@ pub fn besselj_seq<T: BesselFloat>(
 ///
 /// Allocating version of [`bessely_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Normal`] — no significant precision loss detected
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2093,32 +2140,29 @@ pub fn besselj_seq<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // Y_0(z), Y_1(z), Y_2(z) in one call
-/// let result = bessely_seq(0.0, z, 3, Scaling::Unscaled).unwrap();
+/// let result = bessely_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 0.0883).abs() < 1e-3); // Y_0(1) ≈ 0.0883
-/// # }
 /// ```
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0 (unless every order is a negative half-integer, where Y_ν(0) = 0).
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0 (unless every order is a negative half-integer, where Y_ν(0) = 0).
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small (unless every order is a negative half-integer).
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn bessely_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| {
+    seq_helper(nu, z, n, |out| {
         bessely_seq_impl(nu, z, scaling, out, Workspace::Heap)
     })
 }
@@ -2128,9 +2172,11 @@ pub fn bessely_seq<T: BesselFloat>(
 ///
 /// Allocating version of [`besseli_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Normal`] — no significant precision loss detected
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2140,32 +2186,29 @@ pub fn bessely_seq<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // I_0(z), I_1(z), I_2(z) in one call
-/// let result = besseli_seq(0.0, z, 3, Scaling::Unscaled).unwrap();
+/// let result = besseli_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 1.2661).abs() < 1e-3); // I_0(1) ≈ 1.2661
-/// # }
 /// ```
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
-/// - [`Error::Overflow`] if |z| or |ν| is too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0 and ν is a negative non-integer.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small and ν is a negative non-integer.
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besseli_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| {
+    seq_helper(nu, z, n, |out| {
         besseli_seq_impl(nu, z, scaling, out, Workspace::Heap)
     })
 }
@@ -2175,9 +2218,11 @@ pub fn besseli_seq<T: BesselFloat>(
 ///
 /// Allocating version of [`besselk_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Normal`] — no significant precision loss detected
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2187,32 +2232,29 @@ pub fn besseli_seq<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // K_0(z), K_1(z), K_2(z) in one call
-/// let result = besselk_seq(0.0, z, 3, Scaling::Unscaled).unwrap();
+/// let result = besselk_seq(0.0, z, Scaling::Unscaled, 3).unwrap();
 /// assert_eq!(result.values.len(), 3);
 /// assert!((result.values[0].re - 0.4211).abs() < 1e-3); // K_0(1) ≈ 0.4211
-/// # }
 /// ```
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn besselk_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| besselk_seq_into(nu, z, scaling, out))
+    seq_helper(nu, z, n, |out| besselk_seq_impl(nu, z, scaling, out))
 }
 
 #[cfg(feature = "std")]
@@ -2220,9 +2262,11 @@ pub fn besselk_seq<T: BesselFloat>(
 ///
 /// Allocating version of [`hankel1_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Normal`] — no significant precision loss detected
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2232,32 +2276,31 @@ pub fn besselk_seq<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // H^(1)_0(z), H^(1)_1(z) in one call
-/// let result = hankel1_seq(0.0, z, 2, Scaling::Unscaled).unwrap();
+/// let result = hankel1_seq(0.0, z, Scaling::Unscaled, 2).unwrap();
 /// assert_eq!(result.values.len(), 2);
 /// assert!((result.values[0].im - 0.0883).abs() < 1e-3); // Im = Y_0(1) ≈ 0.0883
-/// # }
 /// ```
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn hankel1_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| hankel1_seq_into(nu, z, scaling, out))
+    seq_helper(nu, z, n, |out| {
+        hankel_seq_impl(HankelKind::First, nu, z, scaling, out)
+    })
 }
 
 #[cfg(feature = "std")]
@@ -2265,9 +2308,11 @@ pub fn hankel1_seq<T: BesselFloat>(
 ///
 /// Allocating version of [`hankel2_seq_into`].
 ///
+/// Requires the `std` feature (enabled by default).
+///
 /// Returns a [`BesselResult`] containing `n` values and an [`Accuracy`]:
-/// - [`Accuracy::Normal`] — no significant precision loss
-/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or |ν| very large)
+/// - [`Accuracy::Normal`] — no significant precision loss detected
+/// - [`Accuracy::Reduced`] — more than half of significant digits may be lost (|z| or the largest |order| very large)
 ///
 /// The `scaling` parameter selects [`Scaling::Unscaled`] or [`Scaling::Exponential`];
 /// see [crate-level docs](crate#exponential-scaling) for details.
@@ -2277,32 +2322,31 @@ pub fn hankel1_seq<T: BesselFloat>(
 /// # Example
 ///
 /// ```
-/// # #[cfg(feature = "std")] {
 /// use complex_bessel::*;
-/// use num_complex::Complex;
 ///
 /// let z = Complex::new(1.0_f64, 0.0);
 ///
 /// // H^(2)_0(z), H^(2)_1(z) in one call
-/// let result = hankel2_seq(0.0, z, 2, Scaling::Unscaled).unwrap();
+/// let result = hankel2_seq(0.0, z, Scaling::Unscaled, 2).unwrap();
 /// assert_eq!(result.values.len(), 2);
 /// assert!((result.values[0].im + 0.0883).abs() < 1e-3); // Im = -Y_0(1) ≈ -0.0883
-/// # }
 /// ```
 ///
 /// # Errors
 ///
-/// - [`Error::InvalidInput`] if n < 1, if z or ν is not finite (NaN or infinite), or if z = 0.
-/// - [`Error::Overflow`] if |z| is too small or too large for a finite result.
-/// - [`Error::TotalPrecisionLoss`] if |z| or |ν| is too large for any significant digits (roughly > 10⁹ for f64).
+/// - [`Error::InvalidInput`] if n = 0, if z or ν is not finite (NaN or infinite), or if z = 0.
+/// - [`Error::Overflow`] if |z| or the largest |order| is too large for a finite result, or if |z| is too small.
+/// - [`Error::TotalPrecisionLoss`] if |z| or the largest |order| is too large for any significant digits (roughly > 10⁹ for f64, > 4·10⁶ for f32).
 /// - [`Error::ConvergenceFailure`] if an internal series or recurrence does not converge (rare).
 pub fn hankel2_seq<T: BesselFloat>(
     nu: T,
     z: Complex<T>,
-    n: usize,
     scaling: Scaling,
+    n: usize,
 ) -> Result<BesselResult<T>, Error> {
-    seq_helper(n, |out| hankel2_seq_into(nu, z, scaling, out))
+    seq_helper(nu, z, n, |out| {
+        hankel_seq_impl(HankelKind::Second, nu, z, scaling, out)
+    })
 }
 
 // ── Tests for non-finite input rejection at the public API level ──
@@ -2420,6 +2464,13 @@ mod non_finite_tests {
 // (2|Im z| above ELIM for Y, large orders), which a value comparison at
 // moderate arguments does not.
 
+/// Both components finite. Tests assert this for every `Ok` value they see,
+/// before filters on the norm (which can overflow for finite components).
+#[cfg(test)]
+fn finite<T: BesselFloat>(v: Complex<T>) -> bool {
+    v.re.is_finite() && v.im.is_finite()
+}
+
 #[cfg(test)]
 mod scaling_tests {
     use super::*;
@@ -2452,9 +2503,17 @@ mod scaling_tests {
 
     /// Compare scaled with exp(c)·unscaled, formed in log space so neither
     /// the factor nor the product overflows. Pairs where either value fails,
-    /// is non-finite, or lies below `floor` (underflow handling) are skipped.
-    fn check<T: BesselFloat>(nus: &[f64], radii: &[f64], floor: f64, tol: f64) {
+    /// has a non-finite norm, or lies below `floor` (underflow handling) are
+    /// skipped, except that scaled I must not fail where unscaled I succeeds
+    /// and exp(c)·unscaled lies in `inside` (well within the range, clear of
+    /// Amos's approximate overflow and underflow tests). Only I is held to
+    /// this: the scaled paths of J, Y, K, and H fail in places where the
+    /// unscaled ones succeed, as in the Fortran (e.g. ZBESK with KODE = 2 at
+    /// ν = 900.3, z = −360), while scaled I with ν < 0 combines I and K in
+    /// this crate's reflection formula.
+    fn check<T: BesselFloat>(nus: &[f64], radii: &[f64], floor: f64, inside: (f64, f64), tol: f64) {
         let to64 = |v: Complex<T>| Complex64::new(v.re.to_f64().unwrap(), v.im.to_f64().unwrap());
+        let ok = |v: Complex64| v.norm().is_finite() && v.norm() > floor;
         let mut compared = 0;
         for (name, unscaled, scaled) in fns::<T>() {
             for &nu in nus {
@@ -2465,11 +2524,24 @@ mod scaling_tests {
                             -core::f64::consts::PI + core::f64::consts::FRAC_PI_6 * f64::from(k);
                         let z = Complex::from_polar(T::from_f64(r), T::from_f64(th));
                         let nu_t = T::from_f64(nu);
-                        let (Ok(u), Ok(s)) = (unscaled(nu_t, z), scaled(nu_t, z)) else {
-                            continue;
+                        let (ru, rs) = (unscaled(nu_t, z), scaled(nu_t, z));
+                        for v in [&ru, &rs].into_iter().flatten() {
+                            assert!(finite(*v), "{name}: nu={nu}, z={z:?}: Ok({v:?})");
+                        }
+                        let (u, s) = match (ru, rs) {
+                            (Ok(u), Ok(s)) => (to64(u), to64(s)),
+                            (Ok(u), Err(e)) if name == "I" && ok(to64(u)) => {
+                                let u = to64(u);
+                                let m = (u.ln() + log_factor(name, to64(z))).exp().norm();
+                                assert!(
+                                    !(m > inside.0 && m < inside.1),
+                                    "{name}: nu={nu}, z={z:?}: scaled failed with {e:?}, \
+                                     exp(c)*unscaled has norm {m:e}"
+                                );
+                                continue;
+                            }
+                            _ => continue,
                         };
-                        let (u, s) = (to64(u), to64(s));
-                        let ok = |v: Complex64| v.norm().is_finite() && v.norm() > floor;
                         if !ok(u) || !ok(s) {
                             continue;
                         }
@@ -2492,23 +2564,277 @@ mod scaling_tests {
     fn scaled_matches_unscaled_f64() {
         // Radii past ELIM/2 ≈ 350 with orders up to beyond |z|. Observed up to
         // ~6e-13 (large ν and |z|); a lost or mis-scaled term gives O(1).
+        // At ν = -800.5 and -900.3 the K term of the reflection formula for
+        // I dominates while exp(-2·|Re z|) is below the smallest normal
+        // number, and where |ν| is well above |z|, Amos's scaled K overflows
+        // (for Re z < 0 its overflow test fails) although exp(-|Re z|)·K
+        // does not.
         check::<f64>(
-            &[0.0, 0.3, 2.5, 45.7, 250.0, 575.0, 800.0, 1200.0],
+            &[
+                -900.3, -800.5, -575.3, -45.7, -0.3, 0.0, 0.3, 2.5, 45.7, 250.0, 575.0, 800.0,
+                1200.0,
+            ],
             &[0.5, 5.0, 40.0, 200.0, 360.0, 450.0, 600.0],
             1e-290,
+            (1e-280, 1e280),
             1e-10,
         );
     }
 
     #[test]
     fn scaled_matches_unscaled_f32() {
-        // ELIM/2 ≈ 40 in f32. Observed up to ~4e-5.
+        // ELIM/2 ≈ 40 in f32. Observed up to ~4e-5. ν = -100.5 and -90.3 as
+        // ν = -900.3 and -800.5 in f64.
         check::<f32>(
-            &[0.0, 0.3, 2.5, 25.7, 65.0, 90.0, 130.0],
+            &[-100.5, -90.3, -25.7, 0.0, 0.3, 2.5, 25.7, 65.0, 90.0, 130.0],
             &[0.5, 5.0, 20.0, 41.0, 50.0, 60.0, 75.0],
             1e-30,
+            (1e-30, 1e30),
             1e-3,
         );
+    }
+}
+
+// ── Airy identities ──
+//
+// Rules that tie the four Airy functions together over the whole plane: the
+// scaling factors, the connection formula giving Bi from Ai at rotated
+// arguments, and the Wronskian. Points lie on circles at 25 angles kπ/12,
+// formed in f64 so that ±π land on either side of the negative real axis
+// (the branch cut of ζ), plus the four exact axis points.
+
+#[cfg(test)]
+mod airy_identity_tests {
+    use super::*;
+    use num_complex::Complex64;
+
+    type AiryFn<T> = fn(Complex<T>) -> Result<Complex<T>, Error>;
+
+    fn circle(r: f64) -> impl Iterator<Item = Complex64> {
+        let angles = (-12..=12).map(move |k| {
+            let th = core::f64::consts::PI / 12.0 * f64::from(k);
+            Complex64::new(r * th.cos(), r * th.sin())
+        });
+        let axes = [(r, 0.0), (-r, 0.0), (0.0, r), (0.0, -r)];
+        angles.chain(axes.into_iter().map(|(x, y)| Complex64::new(x, y)))
+    }
+
+    fn to_t<T: BesselFloat>(z: Complex64) -> Complex<T> {
+        Complex::new(T::from_f64(z.re), T::from_f64(z.im))
+    }
+
+    fn to64<T: BesselFloat>(v: Complex<T>) -> Complex64 {
+        Complex64::new(v.re.to_f64().unwrap(), v.im.to_f64().unwrap())
+    }
+
+    /// ζ = (2/3) z^(3/2) on the principal branch.
+    fn zeta(z: Complex64) -> Complex64 {
+        z * z.sqrt() * (2.0 / 3.0)
+    }
+
+    /// Scaled = exp(c)·unscaled with c = ζ (Ai, Ai′) or −|Re ζ| (Bi, Bi′),
+    /// compared in log space. Where the unscaled value is finite, the scaled
+    /// one must exist too.
+    fn check_scaled<T: BesselFloat>(radii: &[f64], floor: f64, tol: f64) {
+        let pairs: [(&str, AiryFn<T>, AiryFn<T>); 4] = [
+            ("Ai", airy, airy_scaled),
+            ("Ai'", airyprime, airyprime_scaled),
+            ("Bi", biry, biry_scaled),
+            ("Bi'", biryprime, biryprime_scaled),
+        ];
+        let mut compared = 0;
+        for (name, unscaled, scaled) in pairs {
+            for &r in radii {
+                for z in circle(r) {
+                    let (ru, rs) = (unscaled(to_t(z)), scaled(to_t(z)));
+                    for v in [&ru, &rs].into_iter().flatten() {
+                        assert!(finite(*v), "{name}: z={z}: Ok({v:?})");
+                    }
+                    let Ok(u) = ru else { continue };
+                    let u = to64(u);
+                    let s = to64(rs.unwrap_or_else(|e| {
+                        panic!("{name}: z={z}: unscaled {u} but scaled failed with {e:?}")
+                    }));
+                    if !(u.norm().is_finite() && u.norm() > floor && s.norm() > floor) {
+                        continue;
+                    }
+                    let c = if name.starts_with("Ai") {
+                        zeta(z)
+                    } else {
+                        Complex64::new(-zeta(z).re.abs(), 0.0)
+                    };
+                    let expected = (u.ln() + c).exp();
+                    let err = (s - expected).norm() / expected.norm();
+                    assert!(
+                        err < tol,
+                        "{name}: z={z}: scaled={s}, exp(c)*unscaled={expected}, rel_err={err:e}"
+                    );
+                    compared += 1;
+                }
+            }
+        }
+        assert!(
+            compared > 100 * radii.len(),
+            "only {compared} points compared"
+        );
+    }
+
+    #[test]
+    fn airy_scaled_matches_unscaled_f64() {
+        // Observed up to ~1e-13; a wrong factor or branch gives O(1).
+        // Where |Re ζ| ≥ ALIM (from |z| ≈ 99.8), unscaled ZAIRY rescales by
+        // IFLAG and ZBIRY by SFAC. r = 101 reaches IFLAG = 2 on +x, kept by the
+        // floor (Ai ≈ 1e-295). IFLAG = 1 (Re ζ ≤ −ALIM) needs r = 106: at
+        // r = 101 only arg z = ±2π/3 qualifies, where Ai returns Overflow
+        // (Amos's underflow test on the K term).
+        check_scaled::<f64>(
+            &[0.3, 0.9, 1.5, 5.0, 20.0, 60.0, 90.0, 101.0, 106.0],
+            1e-300,
+            1e-11,
+        );
+    }
+
+    #[test]
+    fn airy_scaled_matches_unscaled_f32() {
+        // Observed up to ~1.2e-5.
+        // As in f64 with ALIM ≈ 63.8 (from |z| ≈ 20.9): r = 22 reaches IFLAG = 2,
+        // kept by the floor (Ai ≈ 1.7e-31, Ai′ ≈ 8e-31), r = 23 IFLAG = 1.
+        check_scaled::<f32>(&[0.3, 0.9, 1.5, 5.0, 12.0, 20.0, 22.0, 23.0], 1e-33, 1e-4);
+    }
+
+    /// DLMF 9.2.10–9.2.11 with ω = exp(2πi/3):
+    /// Bi(z) = e^{πi/6} Ai(zω) + e^{−πi/6} Ai(zω̄),
+    /// Bi′(z) = e^{5πi/6} Ai′(zω) + e^{−5πi/6} Ai′(zω̄).
+    /// The error is taken relative to |Bi| + |t1| + |t2|, since the two terms
+    /// cancel where Bi is small.
+    fn check_connection<T: BesselFloat>(radii: &[f64], tol: f64) {
+        let omega = Complex64::from_polar(1.0, 2.0 * core::f64::consts::FRAC_PI_3);
+        let cases: [(&str, AiryFn<T>, AiryFn<T>, f64); 2] = [
+            ("Bi", biry, airy, core::f64::consts::FRAC_PI_6),
+            (
+                "Bi'",
+                biryprime,
+                airyprime,
+                5.0 * core::f64::consts::FRAC_PI_6,
+            ),
+        ];
+        let mut compared = 0;
+        for (name, bi, ai, phase) in cases {
+            for &r in radii {
+                for z in circle(r) {
+                    let rs = [bi(to_t(z)), ai(to_t(z * omega)), ai(to_t(z * omega.conj()))];
+                    for v in rs.iter().flatten() {
+                        assert!(finite(*v), "{name}: z={z}: Ok({v:?})");
+                    }
+                    let [Ok(b), Ok(a1), Ok(a2)] = rs else {
+                        continue;
+                    };
+                    let b = to64(b);
+                    let t1 = Complex64::from_polar(1.0, phase) * to64(a1);
+                    let t2 = Complex64::from_polar(1.0, -phase) * to64(a2);
+                    let scale = b.norm() + t1.norm() + t2.norm();
+                    if !scale.is_finite() {
+                        continue;
+                    }
+                    let err = (b - t1 - t2).norm() / scale;
+                    assert!(err < tol, "{name}: z={z}: {b} vs {t1} + {t2}, err={err:e}");
+                    compared += 1;
+                }
+            }
+        }
+        assert!(
+            compared > 40 * radii.len(),
+            "only {compared} points compared"
+        );
+    }
+
+    #[test]
+    fn biry_matches_connection_formula_f64() {
+        // Observed up to ~1.7e-13; a sign or branch error in Bi gives O(1).
+        // r = 106 reaches ZBIRY's SFAC and IFLAG = 1 in an Ai term (arg z =
+        // ±π/12, ±7π/12, ±3π/4). At r = 101 every point with |Re ζ| ≥ ALIM
+        // needs Ai at arg = ±2π/3, which returns Overflow, so it is skipped.
+        // IFLAG = 2 terms are too small here to show.
+        check_connection::<f64>(
+            &[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0, 101.0, 106.0],
+            1e-11,
+        );
+    }
+
+    #[test]
+    fn biry_matches_connection_formula_f32() {
+        // Observed up to ~7e-6. As in f64, r = 23 reaches SFAC and IFLAG = 1.
+        check_connection::<f32>(&[0.3, 0.9, 1.5, 3.0, 8.0, 15.0, 22.0, 23.0], 1e-4);
+    }
+
+    /// Ai·Bi′ − Ai′·Bi = f/π with f = 1 (unscaled) or exp(ζ − |Re ζ|)
+    /// (scaled). Where Re ζ < 0 the two products cancel to a W about
+    /// e^(−2|Re ζ|) times their size (unscaled: the products grow; scaled: W
+    /// shrinks), so the error is taken relative to that size: this pins the
+    /// derivatives to the values at small |z| and wherever Re ζ > 0, while the
+    /// connection formula above checks Bi's branches at every radius.
+    fn check_wronskian<T: BesselFloat>(radii: &[f64], tol: f64) {
+        for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+            let mut compared = 0;
+            for &r in radii {
+                for z in circle(r) {
+                    let zt = to_t::<T>(z);
+                    let rs = [
+                        airy_raw(zt, scaling),
+                        airyprime_raw(zt, scaling),
+                        biry_raw(zt, scaling),
+                        biryprime_raw(zt, scaling),
+                    ];
+                    for v in rs.iter().flatten() {
+                        assert!(finite(v.value), "{scaling:?} z={z}: Ok({:?})", v.value);
+                    }
+                    let [Ok(a), Ok(ap), Ok(b), Ok(bp)] = rs else {
+                        continue;
+                    };
+                    let (a, ap, b, bp) =
+                        (to64(a.value), to64(ap.value), to64(b.value), to64(bp.value));
+                    let f = match scaling {
+                        Scaling::Unscaled => Complex64::new(1.0, 0.0),
+                        Scaling::Exponential => (zeta(z) - zeta(z).re.abs()).exp(),
+                    };
+                    let scale = (a * bp).norm() + (ap * b).norm();
+                    if !scale.is_finite() {
+                        continue;
+                    }
+                    let w = a * bp - ap * b;
+                    let err = (w - f / core::f64::consts::PI).norm() / scale;
+                    assert!(err < tol, "{scaling:?} z={z}: W={w}, err={err:e}");
+                    compared += 1;
+                }
+            }
+            assert!(
+                compared > 20 * radii.len(),
+                "only {compared} points compared"
+            );
+        }
+    }
+
+    #[test]
+    fn airy_wronskian_f64() {
+        // Observed up to ~3e-14 (r = 8).
+        // r = 101 reaches ZAIRY's IFLAG = 2 and ZBIRY's SFAC on +x, where W is
+        // comparable to the products. No IFLAG = 1 point is compared (at
+        // r = 101 only arg ±2π/3 qualifies, where Ai returns Overflow); the
+        // scaled and connection tests cover it. At r = 150, past the unscaled
+        // overflow limit (|z| ≈ 103), mostly the scaled form is compared.
+        check_wronskian::<f64>(
+            &[0.3, 0.9, 1.5, 3.0, 8.0, 20.0, 60.0, 95.0, 101.0, 150.0],
+            1e-12,
+        );
+    }
+
+    #[test]
+    fn airy_wronskian_f32() {
+        // Observed up to ~1.8e-5 (r = 30).
+        // r = 30 is past the unscaled overflow limit (|z| ≈ 24). Its IFLAG = 1
+        // points (arg ±π/2, ±5π/6) lie where the products cancel, so a factor
+        // shared by Ai and Ai′ does not show there.
+        check_wronskian::<f32>(&[0.3, 0.9, 1.5, 3.0, 8.0, 15.0, 22.0, 30.0], 1e-4);
     }
 }
 
@@ -2811,26 +3137,31 @@ mod special_value_tests {
 
     /// Y_{−ν} = sin(νπ)·J_ν + cos(νπ)·Y_ν next to a half-integer ν: the small
     /// cos(νπ) multiplies the large Y_ν, so it needs full relative accuracy.
-    /// cospi used to lose it there (relative error ~ε/|cos(νπ)|).
+    /// Checked by the recurrence Y_{μ−1} + Y_{μ+1} = (2μ/z)·Y_μ on single
+    /// values at orders μ = −(k + ½) + d, exact in f64 with their neighbours,
+    /// on and off the real axis.
     #[test]
     fn bessely_negative_order_near_half_integer() {
-        // References from mpmath (40 digits); the old errors were 4.2e-8 and 4.8e-5
-        let cases = [
-            (
-                -1.500000001,
-                Complex::new(1e-5, 0.0),
-                Complex::new(-0.07926656189549441, 0.0),
-            ),
-            (
-                -20.499999999999,
-                Complex::new(-3.0, 0.5),
-                Complex::new(22.825467418360233, -109.6379263279235),
-            ),
-        ];
-        for (nu, z, expected) in cases {
-            let got = bessely(nu, z).unwrap();
-            let err = (got - expected).norm() / expected.norm();
-            assert!(err < 5e-14, "Y_{nu}({z}) = {got}, rel_err = {err:e}");
+        // Observed up to 2.5e-15; a plain cos(νπ) gives up to 1.2e-3
+        // k = 0: μ + 1 is positive, so the recurrence links the reflection to
+        // Y of positive order
+        for k in [0.0, 1.0, 2.0, 7.0, 20.0] {
+            for d in [2f64.powi(-30), -(2f64.powi(-40)), 2f64.powi(-20)] {
+                let mu = -(k + 0.5) + d;
+                for z in [
+                    Complex::new(1e-5, 0.0),
+                    Complex::new(0.7, 0.0),
+                    Complex::new(0.5, 0.5),
+                    Complex::new(-3.0, 0.5),
+                    Complex::new(0.0, 2.0),
+                ] {
+                    let y = |nu: f64| bessely(nu, z).unwrap();
+                    let (lo, mid, hi) = (y(mu - 1.0), y(mu), y(mu + 1.0));
+                    let rhs = mid * (2.0 * mu) / z;
+                    let err = (lo + hi - rhs).norm() / lo.norm().max(hi.norm()).max(rhs.norm());
+                    assert!(err < 1e-13, "mu={mu}, z={z}: rel {err:e}");
+                }
+            }
         }
     }
 
@@ -2888,6 +3219,85 @@ mod special_value_tests {
                 }
             }
         }
+    }
+
+    type SeqIntoFn<T> = fn(T, Complex<T>, Scaling, &mut [Complex<T>]) -> Result<SeqInfo, Error>;
+
+    /// At z = 0 a pole gives InvalidInput for every |ν|, also beyond the range
+    /// limit, where Amos's J and I report TotalPrecisionLoss before the pole
+    /// (in Y or K) is reached. Finite values (J, I at integer orders, Y at
+    /// negative half-integers) come from Amos's J or I, so they are Ok, or
+    /// TotalPrecisionLoss for |ν| beyond that limit (as ZBESJ for ν ≥ 0).
+    fn check_zero_z_poles<T: BesselFloat>(mags: &[f64]) {
+        let seq_fns: [(&str, SeqIntoFn<T>); 6] = [
+            ("J", besselj_seq_into),
+            ("Y", bessely_seq_into),
+            ("I", besseli_seq_into),
+            ("K", besselk_seq_into),
+            ("H1", hankel1_seq_into),
+            ("H2", hankel2_seq_into),
+        ];
+        let z = Complex::new(T::zero(), T::zero());
+        let half = T::from_f64(0.5);
+        for &m in mags {
+            // The float decides the class: e.g. f32 5e6 + 0.3 rounds to 5e6 + 0.5
+            for off in [0.0, 0.5, 0.3] {
+                let nu = -(T::from_f64(m) + T::from_f64(off));
+                let small = m + off <= 1e5;
+                for n in [1, 3] {
+                    // Classes from the orders ν + j themselves, without the
+                    // crate's integer and half-integer tests
+                    let orders = (0..n).map(|j| nu + T::from_f64(j as f64));
+                    let ji_pole = orders.clone().any(|o| o < T::zero() && o != o.floor());
+                    let y_pole = orders
+                        .clone()
+                        .any(|o| !(o < T::zero() && o - o.floor() == half));
+                    let pole = |name: &str| match name {
+                        "J" | "I" => ji_pole,
+                        "Y" => y_pole,
+                        _ => true,
+                    };
+                    let check = |name: &str, what: &str, r: Result<(), Error>| {
+                        let ok = match r {
+                            Err(Error::InvalidInput) => pole(name),
+                            Ok(()) => !pole(name),
+                            Err(Error::TotalPrecisionLoss) => !pole(name) && !small,
+                            Err(_) => false,
+                        };
+                        assert!(ok, "{name} {what}: nu={nu:?}, n={n}: {r:?}");
+                    };
+                    if n == 1 {
+                        for (name, unscaled, scaled) in fns::<T>() {
+                            check(name, "single", unscaled(nu, z).map(|_| ()));
+                            check(name, "single scaled", scaled(nu, z).map(|_| ()));
+                        }
+                    }
+                    for (name, f) in seq_fns {
+                        for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                            let mut out = [z; 3];
+                            check(name, "seq", f(nu, z, scaling, &mut out[..n]).map(|_| ()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn zero_z_poles_are_invalid_input_f64() {
+        // Range limit ≈ 1.07e9; i64 ends at 2^63 ≈ 9.22e18
+        check_zero_z_poles::<f64>(&[
+            0.5, 1.0, 3.0, 1e5, 1e9, 2e9, 1e10, 1e15, 4.5e15, 1e18, 9.2e18, 9.3e18, 1e19, 1e20,
+            1e300,
+        ]);
+    }
+
+    #[test]
+    fn zero_z_poles_are_invalid_input_f32() {
+        // Range limit 2^22 ≈ 4.19e6; no fractions left from 2^23 ≈ 8.4e6
+        check_zero_z_poles::<f32>(&[
+            0.5, 3.0, 1e5, 4e6, 4194304.0, 5e6, 1.6e7, 1e9, 9.3e18, 1e20, 1e38,
+        ]);
     }
 }
 
@@ -3000,7 +3410,6 @@ mod axis_tests {
     /// Coefficients of (A, B) in the (real, imaginary) parts of `row` at
     /// order ν (written out from the DLMF formulas, independently of
     /// `axis::coefficients`).
-    #[allow(clippy::type_complexity)]
     fn coeffs(row: &str, nu: f64) -> ((f64, f64), (f64, f64)) {
         let m = nu.abs();
         let (c, s) = (cospi(m), sinpi(m));
@@ -3225,14 +3634,50 @@ mod axis_tests {
         assert!(n > 200, "only {n} components checked");
     }
 
-    /// An (I, K) component at |small|/|large| = 5e-3 is recomputed: Amos's
-    /// Im H^(2)_ν(ix) here is off by 5.2e-14, the recomputed one by < 1e-15
-    /// (mpmath reference).
+    /// (I, K) components with |small|/|large| between 1e-3 and 1e-2 are
+    /// recomputed: H^(2)_ν(ix) and H^(1)_ν(−ix) next to integer ν > 0 against
+    /// α·I_ν(x) + β·K_ν(x) from values on the positive real axis (`coeffs`).
+    /// Amos's components there are off by up to ~2e-13. (For ν < 0 the
+    /// coefficients take cos(1.5νπ), whose rounding in `coeffs` alone is
+    /// larger than that.)
     #[test]
     fn axis_ik_ratio_between_1e3_and_1e2() {
-        let h = hankel2(9.999_999_99f64, Complex::new(0.0, 8.199_999_991_8)).unwrap();
-        let err = ((h.im + 0.015700603715088221) / 0.015700603715088221).abs();
-        assert!(err < 1e-14, "Im H2_9.99999999(8.2i): error {err:e}");
+        let mut checked = 0;
+        for n in [1.0, 2.0, 5.0, 10.0, 16.0, 20.0] {
+            for d in [1e-8, 1e-6, 1e-4, 1e-3, 3e-3] {
+                for nu in [n + d, n - d] {
+                    for x in [0.5, 2.0, 5.0, 8.2, 15.0, 30.0] {
+                        let zp = Complex::new(x, 0.0);
+                        let i = besseli(nu, zp).unwrap().re;
+                        let k = besselk(nu, zp).unwrap().re;
+                        for (row, f, z) in [
+                            ("H2+ix", hankel2 as F<f64>, Complex::new(0.0, x)),
+                            ("H1-ix", hankel1, Complex::new(0.0, -x)),
+                        ] {
+                            let v = f(nu, z).unwrap();
+                            let ((ar, br), (ai, bi)) = coeffs(row, nu);
+                            let (got, a, b) = if v.re.abs() < v.im.abs() {
+                                (v.re, ar, br)
+                            } else {
+                                (v.im, ai, bi)
+                            };
+                            let ratio = (v.re.abs() / v.im.abs()).min(v.im.abs() / v.re.abs());
+                            if !(1e-3..1e-2).contains(&ratio) {
+                                continue;
+                            }
+                            let expected = a * i + b * k;
+                            let err = ((got - expected) / expected).abs();
+                            assert!(
+                                err < 1e-14,
+                                "{row}: nu={nu}, x={x}: {v}, expected {expected:e}, rel {err:e}"
+                            );
+                            checked += 1;
+                        }
+                    }
+                }
+            }
+        }
+        assert!(checked > 200, "only {checked} components checked");
     }
 
     /// Re Y_ν(−x) for x ≥ |ν| next to half-integer orders is cos(νπ)·Y_ν(x),
@@ -3240,7 +3685,7 @@ mod axis_tests {
     /// positive real axis (a different Amos path, reflected with cospi for
     /// ν < 0), skipping x next to zeros of Y_ν. Amos's own Re Y_ν(−x) fails
     /// 248 of these f64 checks, with relative errors up to 0.8 (f32: 0.9).
-    fn check_y_neg_axis<T: BesselFloat + core::fmt::Display>(
+    fn check_y_neg_axis<T: BesselFloat>(
         nus: &[f64],
         deltas: &[f64],
         fracs: &[f64],
@@ -3307,11 +3752,7 @@ mod axis_tests {
     /// Y_μ(x) comes from the sequence on the positive real axis (the same
     /// orders); x next to zeros of Y_μ is skipped. Returns the number of
     /// checked elements whose order is not a float.
-    fn check_y_neg_seq_orders<T: BesselFloat + core::fmt::Display>(
-        nus: &[f64],
-        xs: &[f64],
-        tol: f64,
-    ) -> usize {
+    fn check_y_neg_seq_orders<T: BesselFloat>(nus: &[f64], xs: &[f64], tol: f64) -> usize {
         const N: usize = 30;
         let czero = Complex::new(T::zero(), T::zero());
         let (mut neg, mut pos, mut jpos) = ([czero; N], [czero; N], [czero; N]);
@@ -3371,11 +3812,7 @@ mod axis_tests {
     /// i(c·J − s·Y)) with (s, c) = (sin, cos)(μπ/2), x < μ: next to an
     /// integer μ one of s, c nearly vanishes. They come from those of base/2
     /// by p quarter turns; J and Y from sequences on the positive real axis.
-    fn check_k_imag_seq_orders<T: BesselFloat + core::fmt::Display>(
-        nus: &[f64],
-        xs: &[f64],
-        tol: f64,
-    ) -> usize {
+    fn check_k_imag_seq_orders<T: BesselFloat>(nus: &[f64], xs: &[f64], tol: f64) -> usize {
         const N: usize = 30;
         let czero = Complex::new(T::zero(), T::zero());
         let (mut k, mut ypos, mut jpos) = ([czero; N], [czero; N], [czero; N]);
@@ -3474,23 +3911,38 @@ mod axis_tests {
     /// Components of Y(−x) and H^(2)(−x) beyond the order that are Y_m alone
     /// (at or next to integer and half-integer orders, and Re Y(−x) for
     /// ν ≥ 0), next to their zeros: single values and the same element of a
-    /// sequence of 45, crossing ν = 0 where the orders allow it exactly. Errors in units of ε·(|α| + |β|)·|H_m(x)|,
-    /// the error to expect of a normwise accurate value: Amos's are 31 to
-    /// 1746 here (f32 up to 13809), except at the two points of
-    /// ν = −1 − 5e-8 and −9 (11.6 and 3.5), the recomputed ones, single and
-    /// in sequences, at most 7.1 (mpmath references).
+    /// sequence of 45, crossing ν = 0 where the orders allow it exactly,
+    /// against α·J_m(x) + β·Y_m(x) from f64 values on the positive real axis
+    /// (`coeffs`), with Y_m = Im H^(1)_m(x) as in the recomputation (`bessely`
+    /// is off by ~60 units at order 1e-8 here). Errors are in units of
+    /// ε·(|α| + |β|)·|H_m(x)|, the error to expect of a normwise accurate
+    /// value. Against mpmath, Amos's own components are off by 31 to 1746
+    /// units here (f32 up to 13809), except at ν = −1 − 5e-8 and ν = −9 (11.6
+    /// and 3.5 units); those mpmath values are checked in complex-bessel-test
+    /// (`./run refs`).
     #[test]
     fn axis_neg_next_to_zeros() {
-        type Case = (char, f64, f64, usize, f64, f64);
-        fn check<T: BesselFloat + core::fmt::Display>(cases: &[Case]) {
+        type Case = (char, f64, f64, usize);
+        fn check<T: BesselFloat>(cases: &[Case]) {
             let czero = Complex::new(T::zero(), T::zero());
             let mut buf = [czero; 45];
-            for &(kind, nu, x, k, want, scale) in cases {
-                let z = Complex::new(T::from_f64(-x), T::zero());
-                let tnu = T::from_f64(nu);
-                // Element j of a sequence from ν − j crossing ν = 0, with the
-                // largest j ≤ 20 whose order is exactly ν (ν < 0 crosses with
-                // j = 0; the order of a negative element is |ν0| − j)
+            for &(kind, nu, x, k) in cases {
+                let (tnu, tx) = (T::from_f64(nu), T::from_f64(x));
+                let z = Complex::new(-tx, T::zero());
+                // Reference in f64 at the arguments as rounded to T
+                let (nu_t, x_t) = (tnu.to_f64().unwrap(), tx.to_f64().unwrap());
+                let zp = Complex::new(x_t, 0.0);
+                let m = nu_t.abs();
+                let (jm, ym) = (besselj(m, zp).unwrap().re, hankel1(m, zp).unwrap().im);
+                let row = if kind == 'Y' { "Y-x" } else { "H2-x" };
+                let ((ar, br), (ai, bi)) = coeffs(row, nu_t);
+                let (a, b) = if k == 0 { (ar, br) } else { (ai, bi) };
+                let want = a * jm + b * ym;
+                let unit = T::epsilon().to_f64().unwrap() * (a.abs() + b.abs()) * jm.hypot(ym);
+                // Element j of a sequence from ν0 = ν − j, with the largest
+                // j ≤ 20 whose order is exactly ν, so that the sequence crosses
+                // ν = 0 where it can (for ν < 0 it does even with j = 0). The
+                // order of a negative element is computed as |ν0| − j.
                 let exact = |j: usize| {
                     let (jt, nu0) = (T::from_f64(j as f64), tnu - T::from_f64(j as f64));
                     if nu < 0.0 {
@@ -3513,8 +3965,7 @@ mod axis_tests {
                 seq.unwrap();
                 for v in singles.into_iter().chain([buf[j]]) {
                     let got = if k == 0 { v.re } else { v.im };
-                    let units = (got.to_f64().unwrap() - want).abs()
-                        / (T::epsilon().to_f64().unwrap() * scale);
+                    let units = (got.to_f64().unwrap() - want).abs() / unit;
                     assert!(
                         units < 16.0,
                         "{kind} nu={nu}, x={x}, k={k}: {v}, {units} units"
@@ -3522,290 +3973,45 @@ mod axis_tests {
                 }
             }
         }
-        // (function, ν, x, component, value, (|α| + |β|)·|H_m(x)|)
+        // (function, ν, x, component)
         check::<f64>(&[
-            (
-                'Y',
-                0.5404395744314369,
-                14.199204647196062,
-                0,
-                1.7790766124893162e-07,
-                0.02683,
-            ),
-            (
-                'Y',
-                5.4579621742598405,
-                17.955980580074737,
-                0,
-                6.434329040379513e-07,
-                0.02539,
-            ),
-            (
-                'Y',
-                8.553187617888364,
-                14.839639619602085,
-                0,
-                6.376630874085129e-06,
-                0.03803,
-            ),
-            (
-                'Y',
-                10.466204201871951,
-                20.809512383347556,
-                0,
-                -0.0003560905884186947,
-                0.01992,
-            ),
-            (
-                'Y',
-                12.541375369126225,
-                19.383109940166836,
-                0,
-                -0.0010992113067365456,
-                0.02685,
-            ),
-            (
-                'Y',
-                15.457226611852212,
-                17.934577879174395,
-                0,
-                -0.0009456667810636375,
-                0.03461,
-            ),
-            (
-                'Y',
-                -1.0000000505613758,
-                18.058798586324336,
-                0,
-                -0.002889004423008248,
-                0.1879,
-            ),
-            (
-                'Y',
-                -9.0,
-                15.361301343580108,
-                0,
-                -7.680400842858634e-13,
-                0.2257,
-            ),
-            (
-                'Y',
-                -1e-08,
-                13.361097489864841,
-                0,
-                6.9195873309076905e-09,
-                0.2182,
-            ),
-            (
-                'Y',
-                -14.0,
-                84.44679697015918,
-                0,
-                -1.9655202108533837e-08,
-                0.08743,
-            ),
-            (
-                'Y',
-                -16.0002,
-                100.03440128478886,
-                0,
-                -5.04102359239503e-05,
-                0.08034,
-            ),
-            (
-                'Y',
-                16.5001,
-                100.74840631508634,
-                1,
-                -1.572667517633897e-11,
-                0.08008,
-            ),
-            (
-                'Y',
-                16.50001,
-                100.74885123627298,
-                1,
-                3.4050198315155154e-12,
-                0.08004,
-            ),
-            (
-                '2',
-                2.0,
-                13.209986713986947,
-                1,
-                8.25474504044067e-10,
-                0.2207,
-            ),
-            (
-                '2',
-                14.0,
-                84.44679697015918,
-                1,
-                1.9655202108533837e-08,
-                0.08743,
-            ),
-            (
-                '2',
-                17.0,
-                56.32193676896589,
-                1,
-                1.067480680320756e-12,
-                0.1089,
-            ),
-            (
-                '2',
-                5.5,
-                7.293692200815263,
-                0,
-                2.0120730332658653e-11,
-                0.3557,
-            ),
-            (
-                '2',
-                14.5,
-                85.15744139214142,
-                0,
-                3.7729005022425324e-05,
-                0.0871,
-            ),
-            (
-                '2',
-                -5.5,
-                21.283248938558053,
-                1,
-                1.5177917276336462e-11,
-                0.1759,
-            ),
-            (
-                '2',
-                -17.5,
-                60.27562453458215,
-                1,
-                -1.0842178117582853e-11,
-                0.1051,
-            ),
-            (
-                '2',
-                0.0001,
-                13.360940502860311,
-                1,
-                0.0001371041719352024,
-                0.2183,
-            ),
-            (
-                '2',
-                -16.5001,
-                100.74840631508634,
-                1,
-                2.0689729735150853e-11,
-                0.08008,
-            ),
-            (
-                '2',
-                16.5001,
-                100.74840631508634,
-                0,
-                -2.5143155227226787e-05,
-                0.08011,
-            ),
+            ('Y', 0.5404395744314369, 14.199204647196062, 0),
+            ('Y', 5.4579621742598405, 17.955980580074737, 0),
+            ('Y', 8.553187617888364, 14.839639619602085, 0),
+            ('Y', 10.466204201871951, 20.809512383347556, 0),
+            ('Y', 12.541375369126225, 19.383109940166836, 0),
+            ('Y', 15.457226611852212, 17.934577879174395, 0),
+            ('Y', -1.0000000505613758, 18.058798586324336, 0),
+            ('Y', -9.0, 15.361301343580108, 0),
+            ('Y', -1e-08, 13.361097489864841, 0),
+            ('Y', -14.0, 84.44679697015918, 0),
+            ('Y', -16.0002, 100.03440128478886, 0),
+            ('Y', 16.5001, 100.74840631508634, 1),
+            ('Y', 16.50001, 100.74885123627298, 1),
+            ('2', 2.0, 13.209986713986947, 1),
+            ('2', 14.0, 84.44679697015918, 1),
+            ('2', 17.0, 56.32193676896589, 1),
+            ('2', 5.5, 7.293692200815263, 0),
+            ('2', 14.5, 85.15744139214142, 0),
+            ('2', -5.5, 21.283248938558053, 1),
+            ('2', -17.5, 60.27562453458215, 1),
+            ('2', 0.0001, 13.360940502860311, 1),
+            ('2', -16.5001, 100.74840631508634, 1),
+            ('2', 16.5001, 100.74840631508634, 0),
         ]);
         check::<f32>(&[
-            (
-                'Y',
-                0.42830756306648254,
-                7.750723838806152,
-                0,
-                0.0003261815181377399,
-                0.06399,
-            ),
-            (
-                'Y',
-                3.5858168601989746,
-                8.841499328613281,
-                0,
-                3.636876710628325e-05,
-                0.0746,
-            ),
-            (
-                'Y',
-                11.286245346069336,
-                38.86476516723633,
-                0,
-                0.0005308631669817854,
-                0.0814,
-            ),
-            (
-                'Y',
-                12.348158836364746,
-                40.268272399902344,
-                0,
-                8.929377383150825e-08,
-                0.05917,
-            ),
-            (
-                'Y',
-                17.424158096313477,
-                53.573184967041016,
-                0,
-                6.935261359731625e-07,
-                0.02646,
-            ),
-            (
-                'Y',
-                -13.999799728393555,
-                39.09739303588867,
-                0,
-                0.00014275489424510885,
-                0.1321,
-            ),
-            (
-                'Y',
-                -17.0,
-                49.711029052734375,
-                0,
-                0.0025988763574300126,
-                0.1167,
-            ),
-            (
-                'Y',
-                14.500100135803223,
-                39.73927688598633,
-                1,
-                -1.494391009619099e-06,
-                0.1312,
-            ),
-            (
-                '2',
-                17.0,
-                49.711029052734375,
-                1,
-                0.0025988763574300126,
-                0.1167,
-            ),
-            (
-                '2',
-                12.0,
-                39.807090759277344,
-                1,
-                -5.3511832603744025e-06,
-                0.1295,
-            ),
-            (
-                '2',
-                16.5,
-                45.684940338134766,
-                0,
-                -3.289102085362203e-06,
-                0.1222,
-            ),
-            (
-                '2',
-                -16.500099182128906,
-                38.856502532958984,
-                1,
-                4.2589171368920826e-05,
-                0.1346,
-            ),
+            ('Y', 0.42830756306648254, 7.750723838806152, 0),
+            ('Y', 3.5858168601989746, 8.841499328613281, 0),
+            ('Y', 11.286245346069336, 38.86476516723633, 0),
+            ('Y', 12.348158836364746, 40.268272399902344, 0),
+            ('Y', 17.424158096313477, 53.573184967041016, 0),
+            ('Y', -13.999799728393555, 39.09739303588867, 0),
+            ('Y', -17.0, 49.711029052734375, 0),
+            ('Y', 14.500100135803223, 39.73927688598633, 1),
+            ('2', 17.0, 49.711029052734375, 1),
+            ('2', 12.0, 39.807090759277344, 1),
+            ('2', 16.5, 45.684940338134766, 0),
+            ('2', -16.500099182128906, 38.856502532958984, 1),
         ]);
     }
 
@@ -4187,6 +4393,63 @@ mod seq_tests {
         check(36..48, &[3, 20], Complex::new(6.5f32, 0.0), 1e-4);
     }
 
+    /// Power series path (ZSERI) with the near-underflow scaling switched on
+    /// (top order between e^-ELIM and e^-ALIM) just off the real axis: the
+    /// imaginary part, tiny next to the real part, must match the single
+    /// value componentwise down to order 0. The scaled coefficient
+    /// exp(ak1)/TOL must be formed from exp(Re ak1)/TOL as in the Fortran;
+    /// exp(ak1) first rounds its imaginary part into the subnormal range,
+    /// and the recurrence carries that error down (f64 errors of 1e-4 to
+    /// 1e-3 against ~4e-13 when correct). Elements whose single imaginary
+    /// part is below 1e3 times the smallest normal number are skipped.
+    #[test]
+    fn seq_power_series_near_underflow_keeps_small_component() {
+        fn check<T: BesselFloat>(xs: &[f64], ks: &[i32], tol: f64) {
+            let floor = T::MACH_TINY * T::from_f64(1e3);
+            for &x in xs {
+                let mut hits = 0;
+                for &k in ks {
+                    let z = Complex::new(T::from_f64(x), T::from_f64(x * 10f64.powi(-k)));
+                    for top in 10..400 {
+                        let Ok(v) = besseli(T::from_f64(f64::from(top)), z) else {
+                            continue;
+                        };
+                        let l = v.norm().ln();
+                        if !(l > -T::elim() && l <= -T::alim()) {
+                            continue;
+                        }
+                        hits += 1;
+                        let n = (top as usize + 1).min(100);
+                        let nu = T::from_f64((top as usize + 1 - n) as f64);
+                        let mut buf = zeros::<T>();
+                        let values = &mut buf[..n];
+                        besseli_seq_into(nu, z, Scaling::Unscaled, values).unwrap();
+                        for (j, &got) in values.iter().enumerate() {
+                            let single = besseli(nu + T::from_f64(j as f64), z).unwrap();
+                            if single.im.abs() <= floor {
+                                continue;
+                            }
+                            let err = ((got.im - single.im) / single.im).abs().to_f64().unwrap();
+                            assert!(
+                                err < tol,
+                                "x={x} k={k} ν={:?} j={j}: {got:?} vs {single:?}",
+                                nu.to_f64()
+                            );
+                        }
+                    }
+                }
+                assert!(hits > 0, "x={x}: no top order in the near-underflow range");
+            }
+        }
+        let xs = [0.1, 0.475, 1.3, 3.0];
+        check::<f64>(&xs, &[10, 19], 1e-8);
+        // Im z / Re z far below f32 epsilon: Amos's single-precision CBESI
+        // itself loses digits in this component (k = 19 gives no correct
+        // digit there either), so f32 uses k = 10 with a loose bound
+        // (observed ~1e-4; 1e-3 to 10 before).
+        check::<f32>(&xs, &[10], 1e-3);
+    }
+
     /// With ν < 0, underflow can be at either end of the sequence: at large
     /// |orders| below zero or at the high orders above it. `underflow_count`
     /// must count every zero, as Amos does for ν ≥ 0 (including z = 0).
@@ -4240,7 +4503,7 @@ mod seq_tests {
         }
     }
 
-    /// Above the half-precision threshold of |z| (~32767 for f64, ~2048 for
+    /// Above the half-precision threshold of |z| (~32768 for f64, ~2048 for
     /// f32), every path must report `Reduced`: positive ν, the negative
     /// lattices, crossings, and Y's chunked K values (n > SEQ_WORKSPACE).
     #[test]
@@ -4260,6 +4523,153 @@ mod seq_tests {
         }
         check::<f64>(4.0e4);
         check::<f32>(3.0e3);
+    }
+
+    // ── Range thresholds ──
+    //
+    // The documented rule: with x the larger of |z| and the largest |order|,
+    // a result is `Reduced` once x exceeds sqrt(AA) and `TotalPrecisionLoss`
+    // once x exceeds AA (AA = range_limit). The Airy functions apply the same
+    // rule to |z| with AA^(2/3).
+
+    #[test]
+    fn range_limit_matches_the_documented_values() {
+        // Docs: TotalPrecisionLoss "roughly > 10⁹ for f64, > 4·10⁶ for f32",
+        // Reduced above ~32768 / ~2048. Pinning AA here keeps the threshold
+        // tests below from following a changed constant.
+        assert_eq!(crate::utils::range_limit::<f64>(), 1073741823.5);
+        assert_eq!(crate::utils::range_limit::<f32>(), 4194304.0);
+    }
+
+    /// Every `Ok` must carry the status the rule predicts, with the order or
+    /// |z| just above or below sqrt(AA) and the other well below it, and each
+    /// function must succeed somewhere on the circle (Y, K, and H overflow at
+    /// most angles once the order exceeds |z|).
+    #[test]
+    fn seq_status_follows_largest_of_z_and_order() {
+        fn check<T: BesselFloat>() {
+            let s = crate::utils::range_limit::<T>().to_f64().unwrap().sqrt();
+            let specs = |frac: f64| {
+                let (hi, lo) = (s.ceil() + 1.0 + frac, s.floor() - 1.0 + frac);
+                [
+                    // order alone: single orders, then sequences whose last
+                    // (ν ≥ 0) or first (ν < 0) member crosses
+                    (hi, 1, 0.93 * s, true),
+                    (lo, 1, 0.93 * s, false),
+                    (-hi, 1, 0.93 * s, true),
+                    (-lo, 1, 0.93 * s, false),
+                    (hi - 3.0, 4, 0.93 * s, true),
+                    (lo - 3.0, 4, 0.93 * s, false),
+                    (-hi, 4, 0.93 * s, true),
+                    (-lo, 4, 0.93 * s, false),
+                    // |z| alone
+                    (frac, 3, 1.001 * s, true),
+                    (frac, 3, 0.999 * s, false),
+                    (-frac - 1.0, 3, 1.001 * s, true),
+                    (-frac - 1.0, 3, 0.999 * s, false),
+                ]
+            };
+            for (nu, n, r, reduced) in [0.0, 0.3, 0.5].into_iter().flat_map(specs) {
+                let expected = if reduced {
+                    Accuracy::Reduced
+                } else {
+                    Accuracy::Normal
+                };
+                for (name, seq, _, _) in seq_fns::<T>() {
+                    let mut oks = 0;
+                    for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                        for k in 0..12 {
+                            let th = core::f64::consts::FRAC_PI_6 * f64::from(k);
+                            let z =
+                                Complex::new(T::from_f64(r * th.cos()), T::from_f64(r * th.sin()));
+                            let mut out = zeros::<T>();
+                            if let Ok(info) = seq(T::from_f64(nu), z, scaling, &mut out[..n]) {
+                                assert_eq!(
+                                    info.status, expected,
+                                    "{name} ν={nu} n={n} |z|={r} θ={th} {scaling:?}"
+                                );
+                                oks += 1;
+                            }
+                        }
+                    }
+                    assert!(oks > 0, "{name} ν={nu} n={n} |z|={r}: no Ok result");
+                }
+            }
+        }
+        check::<f64>();
+        check::<f32>();
+    }
+
+    #[test]
+    fn range_limit_gives_total_precision_loss() {
+        fn check<T: BesselFloat>() {
+            let aa = crate::utils::range_limit::<T>().to_f64().unwrap();
+            let unit = Complex::new(T::from_f64(0.6), T::from_f64(0.8));
+            let (above, below) = (1.0 + 1e-6, 1.0 - 1e-6);
+            let tpl = Err(Error::TotalPrecisionLoss);
+            for (name, seq, _, _) in seq_fns::<T>() {
+                let mut out = zeros::<T>();
+                for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                    let mut run =
+                        |nu: f64, z: Complex<T>| seq(T::from_f64(nu), z, scaling, &mut out[..1]);
+                    for sign in [1.0, -1.0] {
+                        assert_eq!(run(sign * aa * above, unit), tpl, "{name} ν above AA");
+                        assert_ne!(run(sign * aa * below, unit), tpl, "{name} ν below AA");
+                    }
+                    let far = |f: f64| unit * T::from_f64(aa * f);
+                    assert_eq!(run(0.3, far(above)), tpl, "{name} |z| above AA");
+                    assert_ne!(run(0.3, far(below)), tpl, "{name} |z| below AA");
+                }
+            }
+        }
+        check::<f64>();
+        check::<f32>();
+    }
+
+    #[test]
+    fn airy_status_follows_z() {
+        type RawFn<T> = fn(Complex<T>, Scaling) -> Result<AiryResult<T>, Error>;
+        fn check<T: BesselFloat>() {
+            let aa = crate::utils::range_limit::<T>()
+                .to_f64()
+                .unwrap()
+                .powf(2.0 / 3.0);
+            let fns: [(&str, RawFn<T>); 4] = [
+                ("Ai", airy_raw),
+                ("Ai'", airyprime_raw),
+                ("Bi", biry_raw),
+                ("Bi'", biryprime_raw),
+            ];
+            let at = |r: f64, k: i32| {
+                let th = core::f64::consts::FRAC_PI_6 * f64::from(k);
+                Complex::new(T::from_f64(r * th.cos()), T::from_f64(r * th.sin()))
+            };
+            for (name, f) in fns {
+                for (r, expected) in [
+                    (1.001 * aa.sqrt(), Accuracy::Reduced),
+                    (0.999 * aa.sqrt(), Accuracy::Normal),
+                ] {
+                    let mut oks = 0;
+                    for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                        for k in 0..12 {
+                            if let Ok(v) = f(at(r, k), scaling) {
+                                assert_eq!(v.status, expected, "{name} |z|={r} k={k} {scaling:?}");
+                                oks += 1;
+                            }
+                        }
+                    }
+                    assert!(oks > 0, "{name} |z|={r}: no Ok result");
+                }
+                for k in 0..12 {
+                    let tpl = Err(Error::TotalPrecisionLoss);
+                    let s = Scaling::Exponential;
+                    assert_eq!(f(at(aa * (1.0 + 1e-6), k), s), tpl, "{name} k={k} above");
+                    assert_ne!(f(at(aa * (1.0 - 1e-6), k), s), tpl, "{name} k={k} below");
+                }
+            }
+        }
+        check::<f64>();
+        check::<f32>();
     }
 
     // ── Edge: empty output ──
@@ -4311,8 +4721,8 @@ mod seq_tests {
     /// of the call, so a single value can report `Overflow` where a sequence
     /// that contains it succeeds (as in the Fortran, e.g. f32 K at ν = 10.5
     /// alone vs. from ν = 7.5 with n = 9, z = 90·e^{-2.6i}). Elements whose
-    /// single value is an error, non-finite, or below 1e3 times the smallest
-    /// normal number are skipped.
+    /// single value is an error, has a non-finite norm, or lies below 1e3
+    /// times the smallest normal number are skipped.
     fn check_seq_grid<T: BesselFloat>(
         nus: &[f64],
         radii: &[f64],
@@ -4336,7 +4746,10 @@ mod seq_tests {
                             let mut buf = zeros::<T>();
                             let values = &mut buf[..n];
                             match seq(nu_t, z, scaling, values) {
-                                Ok(_) => {}
+                                Ok(_) => assert!(
+                                    values.iter().all(|&v| finite(v)),
+                                    "{name} {scaling:?}: nu={nu}, z={z:?}, n={n}: {values:?}"
+                                ),
                                 Err(e) => {
                                     let some_order_fails = (0..n)
                                         .any(|j| single(nu_t + T::from_f64(j as f64), z).is_err());
@@ -4353,6 +4766,10 @@ mod seq_tests {
                                 let Ok(v) = single(order, z) else {
                                     continue;
                                 };
+                                assert!(
+                                    finite(v),
+                                    "{name} {scaling:?}: order={order:?}, z={z:?}: Ok({v:?})"
+                                );
                                 if !(v.norm() > floor && v.norm().is_finite()) {
                                     continue;
                                 }
@@ -4398,12 +4815,14 @@ mod seq_tests {
         // scaled Y with 2|Im z| > ELIM, where the K term still dominates. -0.0
         // is an edge case of the sign dispatch; n = 1 is the one-element
         // lattice edge case. For n = 9, ν = -3 / -4 / -7 cover an integer
-        // crossing whose largest |order| is positive / both / negative.
+        // crossing whose largest |order| is positive / both / negative. At
+        // ν = -900.3, |z| = 330 / 360, scaled I needs K where Amos's scaled K
+        // overflows.
         for n in [1, 9] {
             check_seq_grid::<f64>(
                 &[
-                    -200.5, -200.0, -20.0, -12.3, -7.0, -5.3, -4.0, -3.0, -2.5, -0.0, 0.0, 0.4,
-                    13.5, 46.2, 81.7, 121.3, 575.0,
+                    -900.3, -200.5, -200.0, -20.0, -12.3, -7.0, -5.3, -4.0, -3.0, -2.5, -0.0, 0.0,
+                    0.4, 13.5, 46.2, 81.7, 121.3, 575.0,
                 ],
                 &[
                     0.3, 3.0, 17.0, 45.0, 120.0, 330.0, 360.0, 666.0, 698.0, 705.0, 709.0,
@@ -4441,11 +4860,12 @@ mod seq_tests {
     fn seq_matches_single_grid_f32() {
         // At |z| = 90, low orders overflow but ν = -60 does not. ν = 70 at
         // |z| = 45 reaches scaled Y with 2|Im z| > ELIM (K term dominant).
+        // ν = -100.5 at |z| = 50 as ν = -900.3 at |z| = 360 in f64.
         check_seq_grid::<f32>(
             &[
-                -60.0, -25.5, -9.0, -4.6, -0.0, 0.0, 0.4, 7.5, 21.2, 29.9, 46.3, 70.0,
+                -100.5, -60.0, -25.5, -9.0, -4.6, -0.0, 0.0, 0.4, 7.5, 21.2, 29.9, 46.3, 70.0,
             ],
-            &[0.3, 3.0, 17.0, 45.0, 70.0, 90.0],
+            &[0.3, 3.0, 17.0, 45.0, 50.0, 70.0, 90.0],
             &ARGS,
             9,
             TOL_GRID_F32,
@@ -4488,8 +4908,13 @@ mod seq_tests {
                             if seq(nu_t, z, scaling, values).is_err() {
                                 continue;
                             }
+                            assert!(
+                                values.iter().all(|&v| finite(v)),
+                                "{name} {scaling:?}: nu={nu}, z={z:?}, n={n}: {values:?}"
+                            );
                             for (j, w) in values.windows(3).enumerate() {
-                                // Underflowed (zeroed) or overflowed elements break the recurrence
+                                // Underflowed (zeroed) elements or ones with a non-finite
+                                // norm break the recurrence
                                 if w.iter()
                                     .any(|v| v.norm() == T::zero() || !v.norm().is_finite())
                                 {
@@ -4609,6 +5034,13 @@ mod seq_tests {
                                     b,
                                     Workspace::Slice(&mut ws_short[..ws_len]),
                                 );
+                                for (r, v) in [(&whole, &*a), (&chunked, &*b)] {
+                                    assert!(
+                                        r.is_err() || v.iter().all(|&x| finite(x)),
+                                        "{name} {scaling:?} ws={ws_len}: nu={nu}, z={z:?}, \
+                                         n={n}: {v:?}"
+                                    );
+                                }
                                 let some_single_fails = || {
                                     (0..n).any(|j| single(nu_t + T::from_f64(j as f64), z).is_err())
                                 };
@@ -4628,10 +5060,15 @@ mod seq_tests {
                                     // values must then match the single values.
                                     (Err(_), Ok(_)) => {
                                         for (j, &y) in b.iter().enumerate() {
-                                            let Ok(v) = single(nu_t + T::from_f64(j as f64), z)
-                                            else {
+                                            let order = nu_t + T::from_f64(j as f64);
+                                            let Ok(v) = single(order, z) else {
                                                 continue;
                                             };
+                                            assert!(
+                                                finite(v),
+                                                "{name} {scaling:?}: order={order:?}, z={z:?}: \
+                                                 Ok({v:?})"
+                                            );
                                             if !(v.norm() > floor && v.norm().is_finite()) {
                                                 continue;
                                             }
@@ -4774,12 +5211,55 @@ mod seq_vec_tests {
     use super::*;
     use num_complex::Complex64;
 
-    /// `_seq` gives every function a heap workspace of the full length, so each
-    /// is one Amos call (as in 0.4), unlike the stack chunks of `_seq_into`.
-    /// These long sequences span several stack chunks.
+    /// Non-finite arguments are rejected before the n values are allocated:
+    /// with n = usize::MAX, allocating first would panic in `vec!`.
+    #[test]
+    fn seq_rejects_non_finite_arguments_before_allocating() {
+        fn check<T: BesselFloat>() {
+            type Seq<T> = fn(T, Complex<T>, Scaling, usize) -> Result<BesselResult<T>, Error>;
+            let fns: [Seq<T>; 6] = [
+                besselj_seq,
+                bessely_seq,
+                besseli_seq,
+                besselk_seq,
+                hankel1_seq,
+                hankel2_seq,
+            ];
+            let one = T::one();
+            let bad = [T::nan(), T::infinity(), T::neg_infinity()];
+            let mut args = alloc::vec::Vec::new();
+            for &b in &bad {
+                // ν < 0 for −∞ also covers the negative-order workspaces
+                args.push((b, Complex::new(one, one)));
+                args.push((one, Complex::new(b, one)));
+                args.push((-one - one / (one + one), Complex::new(one, b)));
+            }
+            for f in fns {
+                for &(nu, z) in &args {
+                    for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                        assert_eq!(
+                            f(nu, z, scaling, usize::MAX).err(),
+                            Some(Error::InvalidInput),
+                            "nu={nu:?} z={z:?}"
+                        );
+                    }
+                }
+            }
+        }
+        check::<f64>();
+        check::<f32>();
+    }
+
+    /// `_seq` gives every function a heap workspace long enough for one Amos
+    /// call (as in 0.4), unlike the stack chunks of `_seq_into`: it must match
+    /// a workspace of 2n, which holds every function whole. The reference
+    /// workspace starts as NaN, so a read of an unwritten element would show.
+    /// Half-integers above FNUL (≈ 85) are needed to see a short K workspace
+    /// in J: below it, K's recurrence makes chunked K bit-exact. The longer
+    /// sequences span several stack chunks.
     #[test]
     fn seq_computes_each_function_in_one_call() {
-        type Seq = fn(f64, Complex64, usize, Scaling) -> Result<BesselResult<f64>, Error>;
+        type Seq = fn(f64, Complex64, Scaling, usize) -> Result<BesselResult<f64>, Error>;
         type Impl = for<'a> fn(
             f64,
             Complex64,
@@ -4787,102 +5267,162 @@ mod seq_vec_tests {
             &mut [Complex64],
             Workspace<'a, f64>,
         ) -> Result<SeqInfo, Error>;
-        let cases: [(Seq, Impl, f64, Complex64); 6] = [
-            (
-                bessely_seq,
-                bessely_seq_impl,
-                0.4,
-                Complex64::from_polar(25.0, 0.5),
-            ),
-            (
-                bessely_seq,
-                bessely_seq_impl,
-                -40.3,
-                Complex64::from_polar(17.0, -1.0),
-            ),
-            (
-                besselj_seq,
-                besselj_seq_impl,
-                -80.3,
-                Complex64::from_polar(45.0, 3.0),
-            ),
-            (
-                besseli_seq,
-                besseli_seq_impl,
-                -40.3,
-                Complex64::from_polar(17.0, 2.2),
-            ),
-            // Half-integer |ν|: one function for the negative orders
-            (
-                besselj_seq,
-                besselj_seq_impl,
-                -80.5,
-                Complex64::from_polar(45.0, 3.0),
-            ),
-            (
-                bessely_seq,
-                bessely_seq_impl,
-                -80.5,
-                Complex64::from_polar(17.0, -1.0),
-            ),
+        let fns: [(&str, Seq, Impl); 3] = [
+            ("J", besselj_seq, besselj_seq_impl),
+            ("Y", bessely_seq, bessely_seq_impl),
+            ("I", besseli_seq, besseli_seq_impl),
         ];
-        const N: usize = 100;
-        for (seq, imp, nu, z) in cases {
-            let r = seq(nu, z, N, Scaling::Unscaled).unwrap();
-            let mut out = [Complex64::new(0.0, 0.0); N];
-            let mut ws = [Complex64::new(0.0, 0.0); 2 * N];
-            let info = imp(
-                nu,
-                z,
-                Scaling::Unscaled,
-                &mut out,
-                Workspace::Slice(&mut ws),
-            )
-            .unwrap();
-            assert_eq!(
-                (r.underflow_count, r.status),
-                (info.underflow_count, info.status)
-            );
-            for (j, (x, y)) in r.values.iter().zip(out.iter()).enumerate() {
-                assert!(
-                    x.re.to_bits() == y.re.to_bits() && x.im.to_bits() == y.im.to_bits(),
-                    "nu={nu}, z={z:?}, j={j}: {x:?} vs {y:?}"
-                );
+        const N: usize = 128;
+        // Integer, half-integer, and other ν: all orders negative, or crossing
+        let nus = [
+            0.4, -2.0, -30.0, -0.5, -2.5, -40.5, -90.5, -127.5, -200.5, -0.3, -2.7, -45.3, -127.6,
+        ];
+        let zs = [
+            Complex64::new(0.4, 0.1),
+            Complex64::from_polar(17.0, -1.0),
+            Complex64::from_polar(25.0, 0.5),
+            Complex64::from_polar(45.0, 3.0),
+            Complex64::new(-30.0, 0.0),
+        ];
+        for (name, seq, imp) in fns {
+            for nu in nus {
+                for z in zs {
+                    for n in [1, 2, 5, 40, N] {
+                        for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                            let r = seq(nu, z, scaling, n);
+                            let mut out = [Complex64::new(0.0, 0.0); N];
+                            let mut ws = [Complex64::new(f64::NAN, f64::NAN); 2 * N];
+                            let info = imp(
+                                nu,
+                                z,
+                                scaling,
+                                &mut out[..n],
+                                Workspace::Slice(&mut ws[..2 * n]),
+                            );
+                            let ctx = alloc::format!("{name} {scaling:?}: nu={nu}, z={z:?}, n={n}");
+                            let (r, info) = match (r, info) {
+                                (Ok(r), Ok(info)) => (r, info),
+                                (r, info) => {
+                                    assert_eq!(r.err(), info.err(), "{ctx}");
+                                    continue;
+                                }
+                            };
+                            assert_eq!(
+                                (r.underflow_count, r.status),
+                                (info.underflow_count, info.status),
+                                "{ctx}"
+                            );
+                            for (j, (x, y)) in r.values.iter().zip(out.iter()).enumerate() {
+                                assert!(
+                                    x.re.to_bits() == y.re.to_bits()
+                                        && x.im.to_bits() == y.im.to_bits(),
+                                    "{ctx}, j={j}: {x:?} vs {y:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// f32 Y from ν = −4194304.5 with n = 4194307 crosses zero: Y(0) at the
+    /// positive orders is infinite, while the negative orders (from J) are
+    /// beyond f32's range limit 2^22. The pole must win, as in
+    /// `zero_z_poles_are_invalid_input_f32` (~33 MB per buffer).
+    #[test]
+    fn zero_z_y_crossing_beyond_range_is_invalid_input() {
+        let nu = -4_194_304.5_f32;
+        let z = Complex::new(0.0_f32, 0.0);
+        let n = 4_194_307;
+        assert_eq!(
+            bessely_seq(nu, z, Scaling::Unscaled, n).err(),
+            Some(Error::InvalidInput)
+        );
+        let mut out = alloc::vec![z; n];
+        assert_eq!(
+            bessely_seq_into(nu, z, Scaling::Unscaled, &mut out),
+            Err(Error::InvalidInput)
+        );
+    }
+
+    type SeqPair<T> = (
+        &'static str,
+        fn(T, Complex<T>, Scaling, usize) -> Result<BesselResult<T>, Error>,
+        fn(T, Complex<T>, Scaling, &mut [Complex<T>]) -> Result<SeqInfo, Error>,
+    );
+
+    /// These sequences are short enough for one workspace chunk, so `_seq`
+    /// and `_seq_into` make the same Amos calls and agree bit for bit,
+    /// signed zeros included. The z on the four half-axes go through the
+    /// axis post-processing.
+    fn check_seq_matches_seq_into<T: BesselFloat>() {
+        let pairs: [SeqPair<T>; 6] = [
+            ("J", besselj_seq, besselj_seq_into),
+            ("Y", bessely_seq, bessely_seq_into),
+            ("I", besseli_seq, besseli_seq_into),
+            ("K", besselk_seq, besselk_seq_into),
+            ("H1", hankel1_seq, hankel1_seq_into),
+            ("H2", hankel2_seq, hankel2_seq_into),
+        ];
+        let c = |re: f64, im: f64| Complex::new(T::from_f64(re), T::from_f64(im));
+        let bits = |v: &Complex<T>| {
+            let b = |x: T| x.to_f64().unwrap().to_bits();
+            (b(v.re), b(v.im))
+        };
+        let zs = [
+            c(1.5, -0.5),
+            c(2.5, 0.0),
+            c(-2.5, 0.0),
+            c(0.0, 2.5),
+            c(0.0, -2.5),
+        ];
+        // ν < 0 takes each negative-order path: non-integer, integer, and
+        // half-integer, each with all orders negative (n = 1, and n = 6 for
+        // non-integer and half-integer) and crossing zero (n = 6)
+        for (name, seq, seq_into) in pairs {
+            for nu in [-5.3, -2.3, -2.0, -2.5, -6.5, 0.0, 1.7] {
+                let nu = T::from_f64(nu);
+                for z in zs {
+                    for scaling in [Scaling::Unscaled, Scaling::Exponential] {
+                        for n in [0, 1, 6] {
+                            let ctx =
+                                alloc::format!("{name}: nu={nu:?}, z={z:?}, {scaling:?}, n={n}");
+                            let mut out = [c(0.0, 0.0); 6];
+                            let expected = seq_into(nu, z, scaling, &mut out[..n]);
+                            match seq(nu, z, scaling, n) {
+                                Ok(r) => {
+                                    let info = expected.expect(&ctx);
+                                    assert!(
+                                        r.values.iter().map(bits).eq(out[..n].iter().map(bits))
+                                            && r.values.iter().all(|&v| finite(v)),
+                                        "{ctx}: {:?} vs {:?}",
+                                        r.values,
+                                        &out[..n]
+                                    );
+                                    assert_eq!(r.underflow_count, info.underflow_count, "{ctx}");
+                                    assert_eq!(r.status, info.status, "{ctx}");
+                                }
+                                Err(e) => {
+                                    // Every point is in range, so only n = 0 may fail
+                                    assert_eq!(n, 0, "{ctx}: {e:?}");
+                                    assert_eq!(Err(e), expected, "{ctx}");
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
     #[test]
-    fn seq_matches_seq_into() {
-        type Pair = (
-            fn(f64, Complex64, usize, Scaling) -> Result<BesselResult<f64>, Error>,
-            fn(f64, Complex64, Scaling, &mut [Complex64]) -> Result<SeqInfo, Error>,
-        );
-        let pairs: [Pair; 6] = [
-            (besselj_seq, besselj_seq_into),
-            (bessely_seq, bessely_seq_into),
-            (besseli_seq, besseli_seq_into),
-            (besselk_seq, besselk_seq_into),
-            (hankel1_seq, hankel1_seq_into),
-            (hankel2_seq, hankel2_seq_into),
-        ];
-        let z = Complex64::new(1.5, -0.5);
-        for (seq, seq_into) in pairs {
-            for nu in [-5.3, -2.0, 0.0, 1.7] {
-                for n in [0, 1, 6] {
-                    let mut out = [Complex64::new(0.0, 0.0); 6];
-                    let expected = seq_into(nu, z, Scaling::Unscaled, &mut out[..n]);
-                    match seq(nu, z, n, Scaling::Unscaled) {
-                        Ok(r) => {
-                            let info = expected.unwrap();
-                            assert_eq!(r.values, &out[..n]);
-                            assert_eq!(r.underflow_count, info.underflow_count);
-                            assert_eq!(r.status, info.status);
-                        }
-                        Err(e) => assert_eq!(Err(e), expected),
-                    }
-                }
-            }
-        }
+    fn seq_matches_seq_into_f64() {
+        check_seq_matches_seq_into::<f64>();
+    }
+
+    #[test]
+    fn seq_matches_seq_into_f32() {
+        check_seq_matches_seq_into::<f32>();
     }
 }

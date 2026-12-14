@@ -4,10 +4,6 @@
 //! Uses the Sookne algorithm (J. Res. NBS-B, Vol 77B, 1973) to determine
 //! the starting index for backward recurrence.
 
-// Exact Fortran constants — preserve verbatim.
-#![allow(clippy::excessive_precision)]
-#![allow(clippy::approx_constant)]
-
 use num_complex::Complex;
 
 use crate::machine::BesselFloat;
@@ -27,14 +23,13 @@ use crate::utils::{mul_add, reciprocal_z, zabs, zdiv};
 pub(crate) fn zrati<T: BesselFloat>(z: Complex<T>, fnu: T, cy: &mut [Complex<T>], tol: T) {
     let zero = T::zero();
     let one = T::one();
-    // sqrt(2), Fortran DATA constant (zbsubs.f line 3126)
-    let rt2 = T::from_f64(1.41421356237309505);
 
     let n = cy.len();
 
     // ── Initialization (Fortran lines 3127-3148) ──
     let az = zabs(z);
-    // Safety: fnu is finite and < ~1e15 per upper-interface checks
+    // Safety: fnu + n - 1 <= aa < i32::MAX per the upper-interface range check,
+    // so inu + n - 1 below fits too
     let inu = fnu.to_i32().unwrap();
     let idnu = inu + n as i32 - 1;
     // Safety: az (modulus) is finite and bounded
@@ -125,18 +120,15 @@ pub(crate) fn zrati<T: BesselFloat>(z: Complex<T>, fnu: T, cy: &mut [Complex<T>]
         return;
     }
 
-    // ── Stage 3: Forward ratio computation (Fortran lines 3214-3234) ──
+    // ── Stage 3: Backward ratio computation, decreasing order (Fortran lines 3214-3234) ──
     let cdfnu = rz * fnu;
 
     for k_idx in (0..=(n - 2)).rev() {
         // T1R = k_idx + 1 corresponds to Fortran K (1-based)
         let t1r_val = T::from_f64((k_idx + 1) as f64);
         let mut pt = cdfnu + rz * t1r_val + cy[k_idx + 1];
-        let mut ak = zabs(pt);
-
-        if ak == zero {
+        if pt == Complex::new(zero, zero) {
             pt = Complex::new(tol, tol);
-            ak = tol * rt2;
         }
         // CY(K) = conj(PT)/|PT|^2 = 1/PT (Fortran lines 3229-3231)
         cy[k_idx] = zdiv(Complex::from(one), pt);
@@ -146,6 +138,7 @@ pub(crate) fn zrati<T: BesselFloat>(z: Complex<T>, fnu: T, cy: &mut [Complex<T>]
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::machine::Sealed;
     use num_complex::Complex64;
 
     #[test]

@@ -12,18 +12,17 @@ use crate::algo::uchk::zuchk;
 use crate::algo::unik::zunik;
 use crate::algo::uoik::zuoik;
 use crate::machine::BesselFloat;
-use crate::types::{IkFlag, Scaling, SumOption};
-use crate::utils::{reciprocal_z, zabs};
+use crate::types::{Error, IkFlag, Scaling, SumOption};
+use crate::utils::{exp_scaled, reciprocal_z, zabs};
 
-/// Output of ZUNI1.
+/// Output of ZUNI1, ZUNI2 and ZBUNI.
 #[derive(Debug, Clone, Copy)]
-pub(crate) struct Uni1Output {
+pub(crate) struct UniOutput {
     /// Underflow count (number of zeroed trailing members).
-    /// -1 indicates overflow.
-    pub nz: i32,
-    /// If nonzero, remaining items (orders fnu to fnu+nlast-1) need a different method
-    /// because fnu+nlast-1 < fnul.
-    pub nlast: i32,
+    pub nz: usize,
+    /// If nonzero, the first `nlast` members (orders fnu to fnu+nlast-1) were
+    /// not computed and need a different method, because fnu+nlast-1 < fnul.
+    pub nlast: usize,
 }
 
 /// Compute I(fnu,z) via Region 1 uniform asymptotic expansion.
@@ -37,6 +36,9 @@ pub(crate) struct Uni1Output {
 /// - `y`: output slice for sequence members (length determines n)
 /// - `fnul`: large order threshold
 /// - `tol`, `elim`, `alim`: machine-derived thresholds
+///
+/// # Errors
+/// [`Error::Overflow`] (Fortran NZ = -1).
 pub(crate) fn zuni1<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -46,16 +48,15 @@ pub(crate) fn zuni1<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> Uni1Output {
+) -> Result<UniOutput, Error> {
     let n = y.len();
 
     let zero = T::zero();
     let one = T::one();
     let czero = Complex::new(zero, zero);
 
-    let mut nz: i32 = 0;
+    let mut nz: usize = 0;
     let mut nd = n;
-    let mut nlast: i32 = 0;
 
     // Initialize output slice to zero
     y.fill(czero);
@@ -85,12 +86,10 @@ pub(crate) fn zuni1<T: BesselFloat>(
     if rs1.abs() > elim {
         if rs1 > zero {
             // Overflow (label 120 → NZ=-1)
-            return Uni1Output { nz: -1, nlast: 0 };
+            return Err(Error::Overflow);
         }
-        // All underflow (label 130 → set all to zero)
-        nz = n as i32;
-        y.fill(czero);
-        return Uni1Output { nz, nlast: 0 };
+        // All underflow (label 130 → NZ=N); y is already zero from the entry fill
+        return Ok(UniOutput { nz: n, nlast: 0 });
     }
 
     // ── Label 30: compute first min(2, nd) terms directly (Fortran lines 6908-6965) ──
@@ -99,7 +98,6 @@ pub(crate) fn zuni1<T: BesselFloat>(
         let mut iflag: usize = 2; // default scaling level (1-based for cssr/csrr indexing)
         let mut cy = [czero; 2]; // CYR, CYI workspace
 
-        let mut computed_ok = true;
         #[allow(clippy::needless_range_loop)]
         for i in 0..nn {
             // fn = fnu + (nd - 1 - i) (Fortran: FN = FNU + FLOAT(ND-I), with Fortran I=1..NN)
@@ -120,115 +118,61 @@ pub(crate) fn zuni1<T: BesselFloat>(
             };
 
             // ── Test for underflow/overflow (Fortran lines 6931-6958) ──
-            let rs1 = s1_exp.re;
-            if rs1.abs() > elim {
-                // label 110: underflow or overflow
-                if rs1 > zero {
-                    // Overflow (label 120)
-                    return Uni1Output { nz: -1, nlast: 0 };
+            // Every exit to label 110 yields None.
+            let mut rs1 = s1_exp.re;
+            let on_scale = 'member: {
+                if rs1.abs() > elim {
+                    break 'member None;
                 }
-                // Underflow: set y[nd-1] = 0, adjust nd (Fortran lines 7017-7032)
+                if i == 0 {
+                    iflag = 2;
+                }
+                if rs1.abs() >= alim {
+                    // Refine test (Fortran lines 6938-6943)
+                    let aphi = zabs(result.phi);
+                    rs1 = rs1 + aphi.ln();
+                    if rs1.abs() > elim {
+                        break 'member None;
+                    }
+                    if i == 0 {
+                        iflag = if rs1 < zero { 1 } else { 3 };
+                    }
+                }
+
+                // ── Scale S1 and compute S2 = PHI * SUM (Fortran lines 6948-6964) ──
+                let s2 = result.phi * result.sum;
+                let s1_scaled = exp_scaled(s1_exp, cssr[iflag - 1]);
+                let s2_final = s2 * s1_scaled;
+                if iflag == 1 && zuchk(s2_final, bry0, tol) {
+                    break 'member None;
+                }
+                Some(s2_final)
+            };
+
+            let Some(s2_final) = on_scale else {
+                // Label 110: overflow (label 120) if RS1 > 0, otherwise the
+                // member at order fnu + nd - 1 underflows (Fortran lines 7017-7035)
+                if rs1 > zero {
+                    return Err(Error::Overflow);
+                }
                 y[nd - 1] = czero;
                 nz += 1;
                 nd -= 1;
                 if nd == 0 {
-                    return Uni1Output { nz, nlast: 0 };
+                    return Ok(UniOutput { nz, nlast: 0 });
                 }
-                // ZUOIK additional check
-                let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim);
-                if nuf < 0 {
-                    return Uni1Output { nz: -1, nlast: 0 };
-                }
-                nd -= nuf as usize;
+                let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim)?;
+                nd -= nuf;
                 nz += nuf;
                 if nd == 0 {
-                    return Uni1Output { nz, nlast: 0 };
+                    return Ok(UniOutput { nz, nlast: 0 });
                 }
                 let fn_check = fnu + T::from_f64((nd - 1) as f64);
                 if fn_check >= fnul {
                     continue 'label30; // retry with reduced nd
                 }
-                nlast = nd as i32;
-                return Uni1Output { nz, nlast };
-            }
-
-            if i == 0 {
-                iflag = 2;
-            }
-            if rs1.abs() >= alim {
-                // Refine test (Fortran lines 6938-6943)
-                let aphi = zabs(result.phi);
-                let rs1_refined = rs1 + aphi.ln();
-                if rs1_refined.abs() > elim {
-                    // label 110
-                    if rs1_refined > zero {
-                        return Uni1Output { nz: -1, nlast: 0 };
-                    }
-                    y[nd - 1] = czero;
-                    nz += 1;
-                    nd -= 1;
-                    if nd == 0 {
-                        return Uni1Output { nz, nlast: 0 };
-                    }
-                    let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim);
-                    if nuf < 0 {
-                        return Uni1Output { nz: -1, nlast: 0 };
-                    }
-                    nd -= nuf as usize;
-                    nz += nuf;
-                    if nd == 0 {
-                        return Uni1Output { nz, nlast: 0 };
-                    }
-                    let fn_check = fnu + T::from_f64((nd - 1) as f64);
-                    if fn_check >= fnul {
-                        continue 'label30;
-                    }
-                    nlast = nd as i32;
-                    return Uni1Output { nz, nlast };
-                }
-                if i == 0 {
-                    iflag = 1;
-                }
-                if rs1 < zero {
-                    // iflag stays at 1 if i==0 already set it
-                } else if i == 0 {
-                    iflag = 3;
-                }
-            }
-
-            // ── Scale S1 and compute S2 = PHI * SUM (Fortran lines 6948-6964) ──
-            let s2 = result.phi * result.sum;
-            let s1_scaled = s1_exp.exp() * cssr[iflag - 1];
-            let s2_final = s2 * s1_scaled;
-
-            if iflag == 1 && zuchk(s2_final, bry0, tol) {
-                // Underflow (label 110)
-                if rs1 > zero {
-                    return Uni1Output { nz: -1, nlast: 0 };
-                }
-                y[nd - 1] = czero;
-                nz += 1;
-                nd -= 1;
-                if nd == 0 {
-                    return Uni1Output { nz, nlast: 0 };
-                }
-                let nuf = zuoik(z, fnu, kode, IkFlag::I, &mut y[..nd], tol, elim, alim);
-                if nuf < 0 {
-                    return Uni1Output { nz: -1, nlast: 0 };
-                }
-                nd -= nuf as usize;
-                nz += nuf;
-                if nd == 0 {
-                    return Uni1Output { nz, nlast: 0 };
-                }
-                let fn_check = fnu + T::from_f64((nd - 1) as f64);
-                if fn_check >= fnul {
-                    computed_ok = false;
-                    break;
-                }
-                nlast = nd as i32;
-                return Uni1Output { nz, nlast };
-            }
+                return Ok(UniOutput { nz, nlast: nd });
+            };
 
             // Store results (Fortran lines 6960-6964)
             cy[i] = s2_final;
@@ -237,13 +181,9 @@ pub(crate) fn zuni1<T: BesselFloat>(
             y[m] = s2_final * csrr[iflag - 1];
         }
 
-        if !computed_ok {
-            continue 'label30;
-        }
-
-        // ── Forward recurrence for remaining terms (Fortran lines 6966-7011) ──
+        // ── Backward recurrence (decreasing order) for the remaining terms (Fortran lines 6966-7011) ──
         if nd <= 2 {
-            return Uni1Output { nz, nlast };
+            return Ok(UniOutput { nz, nlast: 0 });
         }
 
         let rz = reciprocal_z(z);
@@ -294,6 +234,6 @@ pub(crate) fn zuni1<T: BesselFloat>(
             c1r = csrr[iflag - 1];
         }
 
-        return Uni1Output { nz, nlast };
+        return Ok(UniOutput { nz, nlast: 0 });
     }
 }

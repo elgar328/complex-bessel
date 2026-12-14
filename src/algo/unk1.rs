@@ -13,8 +13,8 @@ use crate::algo::s1s2::zs1s2;
 use crate::algo::uchk::zuchk;
 use crate::algo::unik::{UnikCache, zunik};
 use crate::machine::BesselFloat;
-use crate::types::{IkFlag, Scaling, SumOption};
-use crate::utils::{mul_add, reciprocal_z, zabs};
+use crate::types::{Error, IkFlag, Scaling, SumOption};
+use crate::utils::{exp_scaled, mul_add, reciprocal_z, zabs};
 
 /// Compute K(fnu,z) via Region 1 uniform asymptotic expansion + analytic continuation.
 ///
@@ -29,7 +29,11 @@ use crate::utils::{mul_add, reciprocal_z, zabs};
 /// - `tol`, `elim`, `alim`: machine-derived thresholds
 ///
 /// # Returns
-/// `nz` where nz = -1 indicates overflow.
+/// `nz`, the number of members set to zero by underflow.
+///
+/// # Errors
+/// [`Error::Overflow`] (Fortran NZ = -1), also for Re z < 0 where the
+/// I function to be added would overflow.
 pub(crate) fn zunk1<T: BesselFloat>(
     z: Complex<T>,
     fnu: T,
@@ -39,7 +43,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
     tol: T,
     elim: T,
     alim: T,
-) -> i32 {
+) -> Result<usize, Error> {
     let n = y.len();
     let zero = T::zero();
     let one = T::one();
@@ -48,7 +52,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
 
     y.fill(czero);
     let mut kdflg: usize = 1;
-    let mut nz: i32 = 0;
+    let mut nz: usize = 0;
 
     // -- 3-level scaling (Fortran lines 5769-5779) --
     let cscl = one / tol;
@@ -66,11 +70,6 @@ pub(crate) fn zunk1<T: BesselFloat>(
 
     // -- Phase 1: K function computation (Fortran lines 5786-5865) --
     let mut j: usize = 1; // Fortran J starts at 2, first flip gives 1 -> Rust: start 1, first flip gives 0
-    let mut phi_arr = [czero; 2];
-    let mut zeta1_arr = [czero; 2];
-    let mut zeta2_arr = [czero; 2];
-    let mut sum_arr = [czero; 2];
-    let mut init_arr = [0usize; 2];
     let mut caches: [Option<UnikCache<T>>; 3] = [None, None, None];
     let mut cy = [czero; 2];
     let mut kflag: usize = 2;
@@ -85,11 +84,6 @@ pub(crate) fn zunk1<T: BesselFloat>(
 
         // Fresh ZUNIK call with IKFLG=2 (K function), IPMTR=0
         let result = zunik(zr, fn_val, IkFlag::K, SumOption::Full, tol, None);
-        phi_arr[j] = result.phi;
-        zeta1_arr[j] = result.zeta1;
-        zeta2_arr[j] = result.zeta2;
-        sum_arr[j] = result.sum;
-        init_arr[j] = result.cache.init;
         caches[j] = Some(result.cache);
 
         // Compute S1 exponent (Fortran lines 5797-5808)
@@ -101,74 +95,48 @@ pub(crate) fn zunk1<T: BesselFloat>(
             result.zeta1 - result.zeta2
         };
 
-        let mut rs1 = s1_exp.re;
-
         // -- Overflow/underflow test (Fortran lines 5814-5864) --
-        if rs1.abs() > elim {
-            // label 60: underflow or overflow
-            if rs1 > zero {
-                return -1; // label 300: overflow
-            }
-            if z.re < zero {
-                return -1; // label 300
-            }
-            // Underflow
-            kdflg = 1;
-            y[i] = czero;
-            nz += 1;
-            if i > 0 && y[i - 1] == czero {
-                // already zeroed
-            } else if i > 0 {
-                y[i - 1] = czero;
-                nz += 1;
-            }
-            continue;
-        }
-
-        if kdflg == 1 {
-            kflag = 2;
-        }
-        if rs1.abs() >= alim {
-            // Refine test (Fortran lines 5820-5825)
-            let aphi = zabs(result.phi);
-            rs1 = rs1 + aphi.ln();
+        // Every exit to label 60 yields None.
+        let mut rs1 = s1_exp.re;
+        let on_scale = 'member: {
             if rs1.abs() > elim {
-                // label 60
-                if rs1 > zero {
-                    return -1;
-                }
-                if z.re < zero {
-                    return -1;
-                }
-                kdflg = 1;
-                y[i] = czero;
-                nz += 1;
-                if i > 0 && y[i - 1] != czero {
-                    y[i - 1] = czero;
-                    nz += 1;
-                }
-                continue;
+                break 'member None;
             }
             if kdflg == 1 {
-                kflag = 1;
+                kflag = 2;
             }
-            if rs1 >= zero && kdflg == 1 {
-                kflag = 3;
+            if rs1.abs() >= alim {
+                // Refine test (Fortran lines 5820-5825)
+                let aphi = zabs(result.phi);
+                rs1 = rs1 + aphi.ln();
+                if rs1.abs() > elim {
+                    break 'member None;
+                }
+                if kdflg == 1 {
+                    kflag = 1;
+                }
+                if rs1 >= zero && kdflg == 1 {
+                    kflag = 3;
+                }
             }
-        }
 
-        // -- Scale and store (Fortran lines 5831-5848) --
-        let s2_raw = result.phi * result.sum;
-        let s1_scaled = s1_exp.exp() * cssr[kflag - 1];
-        let s2 = s2_raw * s1_scaled;
-
-        if kflag == 1 && zuchk(s2, bry[0], tol) {
-            // label 60: underflow
-            if rs1 > zero {
-                return -1;
+            // -- Scale and store (Fortran lines 5831-5848) --
+            let s2_raw = result.phi * result.sum;
+            let s1_scaled = exp_scaled(s1_exp, cssr[kflag - 1]);
+            let s2 = s2_raw * s1_scaled;
+            if kflag == 1 && zuchk(s2, bry[0], tol) {
+                break 'member None;
             }
-            if z.re < zero {
-                return -1;
+            Some(s2)
+        };
+
+        let Some(s2) = on_scale else {
+            // Label 60: overflow (label 300) if RS1 > 0, and for Re z < 0,
+            // where the I function to be added would overflow; otherwise
+            // this member underflows, and so does the one before it if it
+            // was not already zero (Fortran lines 5849-5864)
+            if rs1 > zero || z.re < zero {
+                return Err(Error::Overflow);
             }
             kdflg = 1;
             y[i] = czero;
@@ -178,7 +146,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
                 nz += 1;
             }
             continue;
-        }
+        };
 
         // label 50
         cy[kdflg - 1] = s2;
@@ -223,38 +191,34 @@ pub(crate) fn zunk1<T: BesselFloat>(
             result_last.zeta1 - result_last.zeta2
         };
 
+        // Every exit to label 95 yields true.
         let mut rs1 = s1_last.re;
-        if rs1.abs() > elim {
-            // label 95. Fortran line 5911 tests DABS(RS1).GT.0, which is always
-            // true here and makes the underflow branch below dead code; we test
-            // the sign as ZUNK2 (line 6396) does. Unreachable in practice: the
-            // loop above exits only after two consecutive lower orders are on
-            // scale, and |K| grows with order, so the last member cannot underflow.
-            if rs1 > zero {
-                return -1;
+        let off_scale = 'last: {
+            if rs1.abs() > elim {
+                break 'last true;
             }
-            if z.re < zero {
-                return -1;
+            if rs1.abs() >= alim {
+                let aphi = zabs(result_last.phi);
+                rs1 = rs1 + aphi.ln();
+                if rs1.abs() >= elim {
+                    break 'last true;
+                }
             }
-            nz = n as i32;
+            false
+        };
+        if off_scale {
+            // Label 95. Fortran line 5911 tests DABS(RS1).GT.0, which is
+            // always true here and makes the underflow branch below dead
+            // code; we test the sign as ZUNK2 (line 6396) does. Unreachable
+            // in practice: the loop above exits only after two consecutive
+            // lower orders are on scale, and |K| grows with order, so the
+            // last member cannot underflow.
+            if rs1 > zero || z.re < zero {
+                return Err(Error::Overflow);
+            }
+            nz = n;
             y.fill(czero);
-            return nz;
-        }
-        if rs1.abs() >= alim {
-            let aphi = zabs(result_last.phi);
-            rs1 = rs1 + aphi.ln();
-            if rs1.abs() >= elim {
-                // label 95
-                if rs1 > zero {
-                    return -1;
-                }
-                if z.re < zero {
-                    return -1;
-                }
-                nz = n as i32;
-                y.fill(czero);
-                return nz;
-            }
+            return Ok(nz);
         }
 
         // label 100: forward recurrence (Fortran lines 5925-5961)
@@ -263,7 +227,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
         let mut c1r = csrr[kflag - 1];
         let mut ascle = bry[kflag - 1];
 
-        for y_item in y.iter_mut().take(n).skip(ib - 1) {
+        for y_item in y.iter_mut().skip(ib - 1) {
             let prev = s2;
             s2 = mul_add(ck, prev, s1);
             s1 = prev;
@@ -290,7 +254,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
 
     // -- Phase 2: Analytic continuation (Fortran lines 5963-6153) --
     if mr == 0 {
-        return nz;
+        return Ok(nz);
     }
 
     nz = 0;
@@ -298,7 +262,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
     let sgn = if fmr < zero { pi_t } else { -pi_t };
     let csgni = sgn;
 
-    // Safety: fnu is finite and < ~1e15 per upper-interface checks
+    // Safety: fnu + n - 1 <= aa < i32::MAX per the upper-interface range check
     let inu = fnu.to_i32().unwrap() as usize;
     let fnf = fnu - T::from_f64(inu as f64);
     let ifn = inu + n - 1;
@@ -335,15 +299,16 @@ pub(crate) fn zunk1<T: BesselFloat>(
         } else {
             // label 175
             if kk == n && ib_ac < n {
-                // First iteration with IB < N: fresh computation (M=3)
-                // (INITD=0 implicit because use_cache=None)
+                // First iteration with IB < N (M=3): reuse the ZUNIK work
+                // array of the last-member test above (same order).
+                use_cache = caches[2];
             } else if kk == ib_ac || kk == ic {
                 // label 172: reuse cache from phase 1
                 use_cache = caches[j];
                 m = j;
                 j = 1 - j;
             }
-            // else: INITD=0, fresh computation with M=2 (slot 3)
+            // else: INITD=0, fresh computation in slot 2 (Fortran M=3)
         }
 
         // label 180: call ZUNIK with IKFLG=1 (I function)
@@ -363,107 +328,52 @@ pub(crate) fn zunk1<T: BesselFloat>(
             zet2d - zet1d
         };
 
-        let mut rs1 = s1_exp.re;
-
         // -- Overflow/underflow test (Fortran lines 6035-6096) --
-        if rs1.abs() > elim {
-            // label 260
-            if rs1 > zero {
-                return -1; // label 300
-            }
-            // Underflow: S2 = 0 (goto 230)
-            let s2_i = czero;
-            let c2_save = s2_i;
-
-            // Fall through to label 230
-            cy[kdflg - 1] = s2_i;
-            let s2_scaled = s2_i; // already zero
-
-            // Add I and K functions (Fortran lines 6074-6081)
-            let mut s1_k = y[kk - 1]; // Y(KK), 1-based
-            let mut s2_k = s2_scaled;
-            if kode == Scaling::Exponential {
-                let s1s2_result = zs1s2(zr, s1_k, s2_k, asc, alim, iuf);
-                s1_k = s1s2_result.s1;
-                s2_k = s1s2_result.s2;
-                nz += s1s2_result.nz;
-                iuf = s1s2_result.iuf;
-            }
-            y[kk - 1] = mul_add(cspn, s1_k, s2_k);
-            kk -= 1;
-            cspn = -cspn;
-
-            if c2_save == czero {
-                kdflg = 1;
-            } else if kdflg == 2 {
-                k_exit = k + 1;
-                break;
-            } else {
-                kdflg = 2;
-            }
-            continue;
-        }
-
-        if kdflg == 1 {
-            iflag = 2;
-        }
-        if rs1.abs() >= alim {
-            // Refine (Fortran lines 6042-6047)
-            let aphi = zabs(phid);
-            rs1 = rs1 + aphi.ln();
+        // Every exit to label 260 yields None; label 260 sets S2 = 0 and
+        // goes on at label 230, as the ZUCHK underflow does.
+        let mut rs1 = s1_exp.re;
+        let on_scale = 'member: {
             if rs1.abs() > elim {
-                // label 260
-                if rs1 > zero {
-                    return -1;
-                }
-                // S2 = 0 path
-                let c2_save = czero;
-                cy[kdflg - 1] = czero;
-                let s2_scaled = czero;
-
-                let mut s1_k = y[kk - 1];
-                let mut s2_k = s2_scaled;
-                if kode == Scaling::Exponential {
-                    let s1s2_result = zs1s2(zr, s1_k, s2_k, asc, alim, iuf);
-                    s1_k = s1s2_result.s1;
-                    s2_k = s1s2_result.s2;
-                    nz += s1s2_result.nz;
-                    iuf = s1s2_result.iuf;
-                }
-                y[kk - 1] = mul_add(cspn, s1_k, s2_k);
-                kk -= 1;
-                cspn = -cspn;
-
-                if c2_save == czero {
-                    kdflg = 1;
-                } else if kdflg == 2 {
-                    k_exit = k + 1;
-                    break;
-                } else {
-                    kdflg = 2;
-                }
-                continue;
+                break 'member None;
             }
             if kdflg == 1 {
-                iflag = 1;
+                iflag = 2;
             }
-            if rs1 >= zero && kdflg == 1 {
-                iflag = 3;
+            if rs1.abs() >= alim {
+                // Refine (Fortran lines 6042-6047)
+                let aphi = zabs(phid);
+                rs1 = rs1 + aphi.ln();
+                if rs1.abs() > elim {
+                    break 'member None;
+                }
+                if kdflg == 1 {
+                    iflag = 1;
+                }
+                if rs1 >= zero && kdflg == 1 {
+                    iflag = 3;
+                }
             }
-        }
 
-        // -- Compute I function contribution (Fortran lines 6048-6070) --
-        // S2 = -CSGNI * Im(PHI*SUM) + i * CSGNI * Re(PHI*SUM)
-        let ps = phid * sumd;
-        let mut s2_i = Complex::new(zero, csgni) * ps;
+            // -- Compute I function contribution (Fortran lines 6048-6070) --
+            // S2 = -CSGNI * Im(PHI*SUM) + i * CSGNI * Re(PHI*SUM)
+            let ps = phid * sumd;
+            let mut s2_i = Complex::new(zero, csgni) * ps;
 
-        let s1_sc = s1_exp.exp() * cssr[iflag - 1];
-        s2_i = s2_i * s1_sc;
+            let s1_sc = exp_scaled(s1_exp, cssr[iflag - 1]);
+            s2_i = s2_i * s1_sc;
 
-        if iflag == 1 && zuchk(s2_i, bry[0], tol) {
-            // NW != 0: set S2 to zero (Fortran lines 6062-6063)
-            s2_i = czero;
-        }
+            if iflag == 1 && zuchk(s2_i, bry[0], tol) {
+                // NW != 0: set S2 to zero (Fortran lines 6062-6063)
+                s2_i = czero;
+            }
+            Some(s2_i)
+        };
+        let s2_i = match on_scale {
+            Some(s2_i) => s2_i,
+            // label 260: overflow (label 300) if RS1 > 0, otherwise S2 = 0
+            None if rs1 > zero => return Err(Error::Overflow),
+            None => czero,
+        };
 
         // label 230
         cy[kdflg - 1] = s2_i;
@@ -503,7 +413,7 @@ pub(crate) fn zunk1<T: BesselFloat>(
     // IL = N - K (number of remaining items)
     let il = n - k_exit;
     if il == 0 {
-        return nz;
+        return Ok(nz);
     }
 
     // Recurrence with scaling (Fortran lines 6107-6153)
@@ -553,5 +463,5 @@ pub(crate) fn zunk1<T: BesselFloat>(
         csr = csrr[iflag - 1];
     }
 
-    nz
+    Ok(nz)
 }
